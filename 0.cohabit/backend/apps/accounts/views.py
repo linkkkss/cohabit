@@ -125,8 +125,18 @@ class LogoutView(AccountsAPIView):
         return response
 
 
-ME_WRITABLE_FIELDS = frozenset({"nickname", "grade", "college", "major"})
-ME_PROTECTED_FIELDS = ("email", "uid", "role", "status")
+ME_WRITABLE_FIELDS = frozenset({"nickname"})
+ME_PROTECTED_FIELDS = (
+    "email",
+    "uid",
+    "role",
+    "status",
+    "grade",
+    "college",
+    "college_code",
+    "major",
+    "major_code",
+)
 
 
 def _field_errors(mapping: dict[str, dict[str, str]]) -> dict[str, Any]:

@@ -1,8 +1,7 @@
 /**
- * 寝室页面的展示辅助：时间、剩余时间、路由与「学院 → 专业」候选。
+ * 寝室页面的展示辅助：时间、剩余时间、路由与剪贴板。
  *
- * 专业不是词库接口，docs/03 §1 只固定了两个学院的演示专业；
- * 广场与筛选都从这份映射取候选，取不到就退化成自由输入（见 RoomFilters）。
+ * 专业候选不再硬编码，统一来自 `GET /api/catalog`（见 stores/catalog.ts）。
  */
 export function roomDetailPath(code: string): string {
   return `/rooms/${encodeURIComponent(code)}`
@@ -70,16 +69,6 @@ export function deadlineText(expiresAt: string | null): string {
     return `剩余 ${days} 天 ${hours % 24} 小时`
   }
   return `剩余 ${hours} 小时 ${minutes % 60} 分`
-}
-
-const COLLEGE_MAJORS: Record<string, string[]> = {
-  计算机学院: ['软件工程', '计算机科学'],
-  外国语学院: ['英语', '日语'],
-}
-
-/** docs/03 §1 的演示专业；没有映射时返回空数组。 */
-export function majorsForCollege(college: string): string[] {
-  return COLLEGE_MAJORS[college] ?? []
 }
 
 /** 复制到剪贴板；失败时调用方展示可手动复制的链接。 */

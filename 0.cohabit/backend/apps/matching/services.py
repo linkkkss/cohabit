@@ -91,7 +91,7 @@ def _resolve_target(seeker: Any, uid: str) -> tuple[Any, Any]:
     if getattr(target, "role", None) != User.Role.STUDENT:
         raise ProfileNotFoundError()
     if (
-        getattr(target, "college", None) != getattr(seeker, "college", None)
+        getattr(target, "college_code", None) != getattr(seeker, "college_code", None)
         or getattr(target, "gender", None) != getattr(seeker, "gender", None)
     ):
         raise ProfileNotFoundError()

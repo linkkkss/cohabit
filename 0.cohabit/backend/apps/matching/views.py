@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from config.api import StandardPagination
 
 from apps.accounts.exceptions import ApiError
+from apps.catalog.models import Major
 from apps.matching import services
 from apps.matching.serializers import match_score_payload
 from apps.matching.throttling import enforce_score_limit
@@ -43,19 +44,42 @@ def _parse_tags(request: Request) -> list[str]:
     return [tag.strip() for tag in raw.split(",") if tag.strip()]
 
 
+def _parse_major_code(request: Request) -> str:
+    """可选专业筛选；非法/停用/跨学院返回 400（docs/04 §4.2）。"""
+
+    code = (request.query_params.get("major_code") or "").strip()
+    if not code:
+        return ""
+    major = Major.objects.filter(code=code, is_active=True).select_related("college").first()
+    if major is None or major.college.code != request.user.college_code:
+        raise ApiError(
+            "VALIDATION_ERROR",
+            status_code=400,
+            detail={
+                "fields": {
+                    "major_code": {
+                        "code": "INVALID",
+                        "message": "专业不存在或不属于本人学院。",
+                    }
+                }
+            },
+        )
+    return code
+
+
 class MatchListView(DomainAPIView):
     """``GET /api/match``：候选池算分 + 过滤 + 分页（docs/04 §4.2）。"""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
-        major = (request.query_params.get("major") or "").strip()
+        major_code = _parse_major_code(request)
         tags = _parse_tags(request)
         min_score = _parse_min_score(request)
 
         items = services.match_list(request.user)
-        if major:
-            items = [item for item in items if item["user"].major == major]
+        if major_code:
+            items = [item for item in items if item["user"].major_code == major_code]
         if tags:
             items = [
                 item

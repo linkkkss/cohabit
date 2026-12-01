@@ -4,15 +4,18 @@ import { RouterLink, useRoute } from 'vue-router'
 import { apiErrorCode, apiErrorMessage } from '@/api/client'
 import { fetchProfile } from '@/api/profiles'
 import { fetchMatches, type MatchScore } from '@/api/matching'
+import CatalogCombobox from '@/components/catalog/CatalogCombobox.vue'
 import MatchCard from '@/components/match/MatchCard.vue'
 import MatchDetailDialog from '@/views/match/MatchDetailDialog.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 import NoticeBar from '@/components/common/NoticeBar.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useCatalogStore } from '@/stores/catalog'
 
 /**
  * 匹配页（docs/05 §7.2 /match）：
  * - 固定筛选（本学院 / 同性别 / 画像 100%）只展示、不提供关闭；
- * - 可选筛选：专业（精确）+ 最低契合度；
+ * - 可选筛选：专业（目录 code，默认全部）+ 最低契合度；
  * - 卡片顺序由后端给定（分数 → 完整度 → 更新时间 → uid），前端不重排；
  * - 有红线冲突的候选照样展示（docs/03 §5.4），只用琥珀角标提示。
  */
@@ -20,6 +23,8 @@ import NoticeBar from '@/components/common/NoticeBar.vue'
 const PAGE_SIZE = 20
 
 const route = useRoute()
+const auth = useAuthStore()
+const catalog = useCatalogStore()
 
 const status = ref<'loading' | 'ready' | 'error'>('loading')
 const errorMessage = ref('')
@@ -32,8 +37,13 @@ const loadMoreError = ref('')
 const securityNotice = ref('')
 const myTags = ref<string[]>([])
 
-const filters = reactive({ major: '', minScore: 0 })
-const applied = reactive({ major: '', minScore: 0 })
+const filters = reactive({ majorCode: '', minScore: 0 })
+const applied = reactive({ majorCode: '', minScore: 0 })
+
+const majorOptions = computed(() => {
+  const collegeCode = auth.user?.college_code
+  return collegeCode ? catalog.majorsFor(collegeCode) : []
+})
 
 const selected = ref<MatchScore | null>(null)
 const dialogOpen = ref(false)
@@ -79,7 +89,7 @@ async function load(reset = true): Promise<void> {
     const payload = await fetchMatches({
       page,
       pageSize: PAGE_SIZE,
-      major: applied.major || undefined,
+      major_code: applied.majorCode || undefined,
       minScore: applied.minScore > 0 ? applied.minScore : undefined,
     })
     total.value = payload.count
@@ -103,13 +113,13 @@ async function load(reset = true): Promise<void> {
 }
 
 function applyFilters(): void {
-  applied.major = filters.major
+  applied.majorCode = filters.majorCode
   applied.minScore = filters.minScore
   void load(true)
 }
 
 function resetFilters(): void {
-  filters.major = ''
+  filters.majorCode = ''
   filters.minScore = 0
   applyFilters()
 }
@@ -130,15 +140,16 @@ function onBlocked(): void {
 }
 
 onMounted(() => {
+  void catalog.load()
   void loadMyTags()
   void load(true)
 })
 
-// 从画像页返回时可能带 ?major=，方便直接筛专业。
-const initialMajor = route.query.major
+// 从画像页返回时可能带 ?major_code=，方便直接筛专业。
+const initialMajor = route.query.major_code
 if (typeof initialMajor === 'string' && initialMajor.trim()) {
-  filters.major = initialMajor.trim()
-  applied.major = initialMajor.trim()
+  filters.majorCode = initialMajor.trim()
+  applied.majorCode = initialMajor.trim()
 }
 </script>
 
@@ -163,10 +174,22 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
         <span class="fine">固定筛选，不可关闭</span>
       </div>
       <form class="filter-row" @submit.prevent="applyFilters">
-        <label class="field filter-field">
-          <span>专业（精确）</span>
-          <input v-model.trim="filters.major" type="text" placeholder="如：计算机科学与技术" />
-        </label>
+        <div class="field filter-field">
+          <label class="eyebrow" for="match-major-filter">专业</label>
+          <CatalogCombobox
+            input-id="match-major-filter"
+            aria-label="按专业筛选匹配候选"
+            :model-value="filters.majorCode"
+            :options="majorOptions"
+            :disabled="!majorOptions.length"
+            placeholder="全部专业（可按代码或名称检索）"
+            empty-text="没有匹配的专业"
+            @update:model-value="filters.majorCode = $event"
+          />
+          <span v-if="!majorOptions.length" class="fine">
+            专业目录暂不可用，当前显示全部专业。
+          </span>
+        </div>
         <label class="field filter-field">
           <span>最低契合度</span>
           <select v-model.number="filters.minScore">
@@ -182,6 +205,12 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
           <button class="btn btn-small btn-ghost" type="button" @click="resetFilters">重置</button>
         </div>
       </form>
+      <NoticeBar v-if="catalog.status === 'error'" tone="error">
+        {{ catalog.error }}
+        <button type="button" class="btn btn-small btn-ghost" @click="catalog.load(true)">
+          重试加载目录
+        </button>
+      </NoticeBar>
     </div>
 
     <NoticeBar v-if="securityNotice" tone="info">{{ securityNotice }}</NoticeBar>

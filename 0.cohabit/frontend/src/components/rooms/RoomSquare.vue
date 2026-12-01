@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useCatalogStore } from '@/stores/catalog'
 import NoticeBar from '@/components/common/NoticeBar.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 import RoomCard from '@/components/rooms/RoomCard.vue'
 import RoomFilters, { type RoomFilterValue } from '@/components/rooms/RoomFilters.vue'
 import { loadRoomTagOptions } from '@/components/rooms/tagOptions'
-import { majorsForCollege } from '@/components/rooms/roomFormat'
 import type { TagOption } from '@/api/profiles'
 import {
   ROOM_SQUARE_PAGE_SIZE,
@@ -22,9 +22,10 @@ import {
  * 也没有「加入」按钮——组寝只能走连接确认，申请入口在组寝请求页。
  */
 const auth = useAuthStore()
+const catalog = useCatalogStore()
 
 function emptyFilters(): RoomFilterValue {
-  return { major: '', capacity: null, tags: [] }
+  return { majorCode: '', capacity: null, tags: [] }
 }
 
 const filters = ref<RoomFilterValue>(emptyFilters())
@@ -37,7 +38,10 @@ const count = ref(0)
 const page = ref(1)
 const tagOptions = ref<TagOption[]>([])
 
-const majorOptions = computed(() => majorsForCollege(auth.user?.college ?? ''))
+const majorOptions = computed(() => {
+  const collegeCode = auth.user?.college_code
+  return collegeCode ? catalog.majorsFor(collegeCode) : []
+})
 const college = computed(() => auth.user?.college ?? '')
 const pageCount = computed(() => Math.max(1, Math.ceil(count.value / ROOM_SQUARE_PAGE_SIZE)))
 
@@ -57,7 +61,7 @@ async function load(pageToLoad = page.value, query = applied.value): Promise<voi
   errorMessage.value = ''
   try {
     const data = await fetchRoomSquare({
-      major: query.major,
+      major_code: query.majorCode,
       capacity: query.capacity,
       tags: query.tags,
       page: pageToLoad,
@@ -101,6 +105,7 @@ watch(
 )
 
 onMounted(() => {
+  void catalog.load()
   void load(1)
   loadRoomTagOptions()
     .then((options) => {
@@ -144,6 +149,13 @@ onMounted(() => {
         @submit="apply"
         @reset="reset"
       />
+
+      <NoticeBar v-if="catalog.status === 'error'" tone="error">
+        {{ catalog.error }}
+        <button type="button" class="btn btn-small btn-ghost" @click="catalog.load(true)">
+          重试加载目录
+        </button>
+      </NoticeBar>
 
       <StateBlock
         v-if="state === 'loading'"

@@ -1,0 +1,913 @@
+{
+  "version": "2026.1",
+  "source": "院系与专业信息表.xlsx",
+  "colleges": [
+    {
+      "code": "01",
+      "name": "建筑学院",
+      "sort_order": 1,
+      "majors": [
+        {
+          "code": "016",
+          "name": "城乡规划",
+          "sort_order": 1
+        },
+        {
+          "code": "011",
+          "name": "建筑学",
+          "sort_order": 2
+        }
+      ]
+    },
+    {
+      "code": "02",
+      "name": "机械工程学院",
+      "sort_order": 2,
+      "majors": [
+        {
+          "code": "021",
+          "name": "智能车辆工程",
+          "sort_order": 3
+        },
+        {
+          "code": "020",
+          "name": "机械工程",
+          "sort_order": 4
+        }
+      ]
+    },
+    {
+      "code": "03",
+      "name": "能源与环境学院",
+      "sort_order": 3,
+      "majors": [
+        {
+          "code": "034",
+          "name": "新能源科学与工程",
+          "sort_order": 5
+        },
+        {
+          "code": "03S",
+          "name": "能源与动力工程+经济学双学士学位",
+          "sort_order": 6
+        },
+        {
+          "code": "030",
+          "name": "能源与动力工程",
+          "sort_order": 7
+        },
+        {
+          "code": "032",
+          "name": "环境工程",
+          "sort_order": 8
+        },
+        {
+          "code": "033",
+          "name": "核工程与核技术",
+          "sort_order": 9
+        }
+      ]
+    },
+    {
+      "code": "04",
+      "name": "信息科学与工程学院",
+      "sort_order": 4,
+      "majors": [
+        {
+          "code": "041",
+          "name": "海洋信息工程",
+          "sort_order": 10
+        },
+        {
+          "code": "040",
+          "name": "信息工程",
+          "sort_order": 11
+        }
+      ]
+    },
+    {
+      "code": "05",
+      "name": "土木工程学院",
+      "sort_order": 5,
+      "majors": [
+        {
+          "code": "05J",
+          "name": "力学拔尖学生培养基地",
+          "sort_order": 12
+        },
+        {
+          "code": "058",
+          "name": "智能建造",
+          "sort_order": 13
+        },
+        {
+          "code": "051",
+          "name": "土木工程",
+          "sort_order": 14
+        },
+        {
+          "code": "052",
+          "name": "工程管理",
+          "sort_order": 15
+        },
+        {
+          "code": "053",
+          "name": "工程力学",
+          "sort_order": 16
+        },
+        {
+          "code": "055",
+          "name": "给排水科学与工程",
+          "sort_order": 17
+        }
+      ]
+    },
+    {
+      "code": "06",
+      "name": "电子科学与工程学院",
+      "sort_order": 6,
+      "majors": [
+        {
+          "code": "060",
+          "name": "电子科学与技术",
+          "sort_order": 18
+        }
+      ]
+    },
+    {
+      "code": "07",
+      "name": "数学学院",
+      "sort_order": 7,
+      "majors": [
+        {
+          "code": "07J",
+          "name": "数学拔尖学生培养基地",
+          "sort_order": 19
+        },
+        {
+          "code": "07Q",
+          "name": "数学类（强基）",
+          "sort_order": 20
+        },
+        {
+          "code": "071",
+          "name": "数学与应用数学",
+          "sort_order": 21
+        },
+        {
+          "code": "072",
+          "name": "信息与计算科学",
+          "sort_order": 22
+        },
+        {
+          "code": "073",
+          "name": "统计学",
+          "sort_order": 23
+        }
+      ]
+    },
+    {
+      "code": "08",
+      "name": "自动化学院",
+      "sort_order": 8,
+      "majors": [
+        {
+          "code": "080",
+          "name": "自动化",
+          "sort_order": 24
+        },
+        {
+          "code": "081",
+          "name": "机器人工程",
+          "sort_order": 25
+        }
+      ]
+    },
+    {
+      "code": "09",
+      "name": "计算机科学与工程学院",
+      "sort_order": 9,
+      "majors": [
+        {
+          "code": "09J",
+          "name": "计算机科学拔尖学生培养基地",
+          "sort_order": 26
+        },
+        {
+          "code": "090",
+          "name": "计算机科学与技术",
+          "sort_order": 27
+        }
+      ]
+    },
+    {
+      "code": "10",
+      "name": "物理学院",
+      "sort_order": 10,
+      "majors": [
+        {
+          "code": "10J",
+          "name": "物理学拔尖学生培养基地",
+          "sort_order": 28
+        },
+        {
+          "code": "10Q",
+          "name": "物理学类（强基）",
+          "sort_order": 29
+        },
+        {
+          "code": "101",
+          "name": "应用物理学",
+          "sort_order": 30
+        },
+        {
+          "code": "103",
+          "name": "物理学",
+          "sort_order": 31
+        }
+      ]
+    },
+    {
+      "code": "11",
+      "name": "生物科学与医学工程学院",
+      "sort_order": 11,
+      "majors": [
+        {
+          "code": "114",
+          "name": "智能医学工程",
+          "sort_order": 32
+        },
+        {
+          "code": "111",
+          "name": "生物医学工程",
+          "sort_order": 33
+        },
+        {
+          "code": "112",
+          "name": "生物医学工程（学制七年本硕连读）",
+          "sort_order": 34
+        },
+        {
+          "code": "113",
+          "name": "生物信息学",
+          "sort_order": 35
+        }
+      ]
+    },
+    {
+      "code": "12",
+      "name": "材料科学与工程学院",
+      "sort_order": 12,
+      "majors": [
+        {
+          "code": "120",
+          "name": "材料科学与工程",
+          "sort_order": 36
+        }
+      ]
+    },
+    {
+      "code": "13",
+      "name": "人文学院",
+      "sort_order": 13,
+      "majors": [
+        {
+          "code": "13J",
+          "name": "哲学拔尖学生培养基地",
+          "sort_order": 37
+        },
+        {
+          "code": "13Q",
+          "name": "哲学（强基）",
+          "sort_order": 38
+        },
+        {
+          "code": "DE4",
+          "name": "社会学（第二学士学位）",
+          "sort_order": 39
+        },
+        {
+          "code": "131",
+          "name": "政治学与行政学",
+          "sort_order": 40
+        },
+        {
+          "code": "132",
+          "name": "社会学",
+          "sort_order": 41
+        },
+        {
+          "code": "134",
+          "name": "汉语言文学",
+          "sort_order": 42
+        },
+        {
+          "code": "136",
+          "name": "哲学",
+          "sort_order": 43
+        }
+      ]
+    },
+    {
+      "code": "14",
+      "name": "经济管理学院",
+      "sort_order": 14,
+      "majors": [
+        {
+          "code": "14S",
+          "name": "会计学+人工智能双学士学位",
+          "sort_order": 44
+        },
+        {
+          "code": "DE5",
+          "name": "会计学（第二学士学位）",
+          "sort_order": 45
+        },
+        {
+          "code": "14T",
+          "name": "金融工程+统计学双学士学位",
+          "sort_order": 46
+        },
+        {
+          "code": "DE2",
+          "name": "金融工程（第二学士学位）",
+          "sort_order": 47
+        },
+        {
+          "code": "141",
+          "name": "信息管理与信息系统",
+          "sort_order": 48
+        },
+        {
+          "code": "142",
+          "name": "国际经济与贸易",
+          "sort_order": 49
+        },
+        {
+          "code": "143",
+          "name": "工商管理",
+          "sort_order": 50
+        },
+        {
+          "code": "144",
+          "name": "会计学",
+          "sort_order": 51
+        },
+        {
+          "code": "145",
+          "name": "金融学",
+          "sort_order": 52
+        },
+        {
+          "code": "146",
+          "name": "经济学",
+          "sort_order": 53
+        },
+        {
+          "code": "148",
+          "name": "物流管理",
+          "sort_order": 54
+        },
+        {
+          "code": "149",
+          "name": "金融工程",
+          "sort_order": 55
+        },
+        {
+          "code": "14Y",
+          "name": "国际经济与贸易（全英文）",
+          "sort_order": 56
+        }
+      ]
+    },
+    {
+      "code": "16",
+      "name": "电气工程学院",
+      "sort_order": 15,
+      "majors": [
+        {
+          "code": "161",
+          "name": "电动载运工程",
+          "sort_order": 57
+        },
+        {
+          "code": "160",
+          "name": "电气工程及其自动化",
+          "sort_order": 58
+        }
+      ]
+    },
+    {
+      "code": "17",
+      "name": "外国语学院",
+      "sort_order": 16,
+      "majors": [
+        {
+          "code": "173",
+          "name": "俄语",
+          "sort_order": 59
+        },
+        {
+          "code": "17D",
+          "name": "日语+电子科学与技术双学士学位",
+          "sort_order": 60
+        },
+        {
+          "code": "17S",
+          "name": "英语+信息工程双学士学位",
+          "sort_order": 61
+        },
+        {
+          "code": "171",
+          "name": "英语",
+          "sort_order": 62
+        },
+        {
+          "code": "172",
+          "name": "日语",
+          "sort_order": 63
+        }
+      ]
+    },
+    {
+      "code": "19",
+      "name": "化学化工学院",
+      "sort_order": 17,
+      "majors": [
+        {
+          "code": "19J",
+          "name": "化学拔尖学生培养基地",
+          "sort_order": 64
+        },
+        {
+          "code": "19Q",
+          "name": "化学（强基）",
+          "sort_order": 65
+        },
+        {
+          "code": "191",
+          "name": "化学工程与工艺",
+          "sort_order": 66
+        },
+        {
+          "code": "192",
+          "name": "制药工程",
+          "sort_order": 67
+        },
+        {
+          "code": "193",
+          "name": "化学",
+          "sort_order": 68
+        }
+      ]
+    },
+    {
+      "code": "21",
+      "name": "交通学院",
+      "sort_order": 18,
+      "majors": [
+        {
+          "code": "21C",
+          "name": "智慧交通（茅以升班）",
+          "sort_order": 69
+        },
+        {
+          "code": "211",
+          "name": "交通工程",
+          "sort_order": 70
+        },
+        {
+          "code": "212",
+          "name": "交通运输",
+          "sort_order": 71
+        },
+        {
+          "code": "217",
+          "name": "道路桥梁与渡河工程",
+          "sort_order": 72
+        },
+        {
+          "code": "218",
+          "name": "城市地下空间工程",
+          "sort_order": 73
+        }
+      ]
+    },
+    {
+      "code": "22",
+      "name": "仪器科学与工程学院",
+      "sort_order": 19,
+      "majors": [
+        {
+          "code": "221",
+          "name": "智能感知工程",
+          "sort_order": 74
+        },
+        {
+          "code": "220",
+          "name": "测控技术与仪器",
+          "sort_order": 75
+        }
+      ]
+    },
+    {
+      "code": "24",
+      "name": "艺术学院",
+      "sort_order": 20,
+      "majors": [
+        {
+          "code": "244",
+          "name": "艺术史论",
+          "sort_order": 76
+        },
+        {
+          "code": "241",
+          "name": "美术学",
+          "sort_order": 77
+        },
+        {
+          "code": "242",
+          "name": "动画",
+          "sort_order": 78
+        },
+        {
+          "code": "243",
+          "name": "产品设计",
+          "sort_order": 79
+        }
+      ]
+    },
+    {
+      "code": "25",
+      "name": "法学院",
+      "sort_order": 21,
+      "majors": [
+        {
+          "code": "DE3",
+          "name": "法学（第二学士学位）",
+          "sort_order": 80
+        },
+        {
+          "code": "250",
+          "name": "法学",
+          "sort_order": 81
+        }
+      ]
+    },
+    {
+      "code": "42",
+      "name": "公共卫生学院",
+      "sort_order": 22,
+      "majors": [
+        {
+          "code": "421",
+          "name": "预防医学",
+          "sort_order": 82
+        },
+        {
+          "code": "422",
+          "name": "劳动与社会保障",
+          "sort_order": 83
+        }
+      ]
+    },
+    {
+      "code": "43",
+      "name": "医学院",
+      "sort_order": 23,
+      "majors": [
+        {
+          "code": "43R",
+          "name": "医学影像学+人工智能双学士学位",
+          "sort_order": 84
+        },
+        {
+          "code": "43S",
+          "name": "医学检验技术+生物医学工程双学士学位",
+          "sort_order": 85
+        },
+        {
+          "code": "431",
+          "name": "临床医学",
+          "sort_order": 86
+        },
+        {
+          "code": "433",
+          "name": "医学影像学",
+          "sort_order": 87
+        },
+        {
+          "code": "436",
+          "name": "临床医学（5+3一体化培养）",
+          "sort_order": 88
+        },
+        {
+          "code": "438",
+          "name": "临床医学（拔尖创新班）",
+          "sort_order": 89
+        }
+      ]
+    },
+    {
+      "code": "57",
+      "name": "网络空间安全学院",
+      "sort_order": 24,
+      "majors": [
+        {
+          "code": "572",
+          "name": "密码科学与技术",
+          "sort_order": 90
+        },
+        {
+          "code": "57S",
+          "name": "网络空间安全+法学双学士学位",
+          "sort_order": 91
+        },
+        {
+          "code": "571",
+          "name": "网络空间安全",
+          "sort_order": 92
+        }
+      ]
+    },
+    {
+      "code": "58",
+      "name": "人工智能学院",
+      "sort_order": 25,
+      "majors": [
+        {
+          "code": "581",
+          "name": "人工智能",
+          "sort_order": 93
+        },
+        {
+          "code": "58Q",
+          "name": "数学类（智能科学）（强基）",
+          "sort_order": 94
+        }
+      ]
+    },
+    {
+      "code": "59",
+      "name": "生命科学与技术学院",
+      "sort_order": 26,
+      "majors": [
+        {
+          "code": "590",
+          "name": "生物科学",
+          "sort_order": 95
+        },
+        {
+          "code": "59S",
+          "name": "生物科学+计算机科学与技术双学士学位",
+          "sort_order": 96
+        }
+      ]
+    },
+    {
+      "code": "61",
+      "name": "吴健雄学院",
+      "sort_order": 27,
+      "majors": [
+        {
+          "code": "61J",
+          "name": "人工智能(吴健雄学院)",
+          "sort_order": 97
+        },
+        {
+          "code": "61A",
+          "name": "信息工程(吴健雄学院)",
+          "sort_order": 98
+        },
+        {
+          "code": "61a",
+          "name": "信息工程(登峰班)",
+          "sort_order": 99
+        },
+        {
+          "code": "61F",
+          "name": "数学与应用数学(吴健雄学院)",
+          "sort_order": 100
+        },
+        {
+          "code": "61S",
+          "name": "智慧交通(吴健雄学院)",
+          "sort_order": 101
+        },
+        {
+          "code": "61N",
+          "name": "智能医学工程(吴健雄学院)",
+          "sort_order": 102
+        },
+        {
+          "code": "61P",
+          "name": "智能感知工程(吴健雄学院)",
+          "sort_order": 103
+        },
+        {
+          "code": "612",
+          "name": "智能车辆工程(吴健雄学院)",
+          "sort_order": 104
+        },
+        {
+          "code": "61H",
+          "name": "未来机器人(吴健雄学院)",
+          "sort_order": 105
+        },
+        {
+          "code": "617",
+          "name": "机器人工程(吴健雄学院)",
+          "sort_order": 106
+        },
+        {
+          "code": "61Z",
+          "name": "机械工程(吴健雄学院)",
+          "sort_order": 107
+        },
+        {
+          "code": "616",
+          "name": "材料科学与工程(吴健雄学院)",
+          "sort_order": 108
+        },
+        {
+          "code": "61i",
+          "name": "核工程与核技术(吴健雄学院)",
+          "sort_order": 109
+        },
+        {
+          "code": "61B",
+          "name": "测控技术与仪器(吴健雄学院)",
+          "sort_order": 110
+        },
+        {
+          "code": "61D",
+          "name": "海洋信息工程(吴健雄学院)",
+          "sort_order": 111
+        },
+        {
+          "code": "614",
+          "name": "物理学(吴健雄学院)",
+          "sort_order": 112
+        },
+        {
+          "code": "61M",
+          "name": "生物信息学(吴健雄学院)",
+          "sort_order": 113
+        },
+        {
+          "code": "61L",
+          "name": "生物医学工程(吴健雄学院)",
+          "sort_order": 114
+        },
+        {
+          "code": "61V",
+          "name": "生物科学(吴健雄学院)",
+          "sort_order": 115
+        },
+        {
+          "code": "61E",
+          "name": "电子科学与技术(吴健雄学院)",
+          "sort_order": 116
+        },
+        {
+          "code": "61b",
+          "name": "电子科学与技术(登峰班)",
+          "sort_order": 117
+        },
+        {
+          "code": "61O",
+          "name": "电气工程及其自动化(吴健雄学院)",
+          "sort_order": 118
+        },
+        {
+          "code": "61f",
+          "name": "电气工程及其自动化(登峰班)",
+          "sort_order": 119
+        },
+        {
+          "code": "61T",
+          "name": "网络空间安全(吴健雄学院)",
+          "sort_order": 120
+        },
+        {
+          "code": "61G",
+          "name": "自动化(吴健雄学院)",
+          "sort_order": 121
+        },
+        {
+          "code": "61e",
+          "name": "自动化(登峰班)",
+          "sort_order": 122
+        },
+        {
+          "code": "61I",
+          "name": "计算机科学与技术(吴健雄学院)",
+          "sort_order": 123
+        },
+        {
+          "code": "61d",
+          "name": "计算机科学与技术(登峰班)",
+          "sort_order": 124
+        },
+        {
+          "code": "619",
+          "name": "计算机科学拔尖学生培养基地(吴健雄学院)",
+          "sort_order": 125
+        },
+        {
+          "code": "61K",
+          "name": "软件工程(吴健雄学院)",
+          "sort_order": 126
+        },
+        {
+          "code": "610",
+          "name": "集成电路设计与集成系统(吴健雄学院)",
+          "sort_order": 127
+        },
+        {
+          "code": "61c",
+          "name": "集成电路设计与集成系统(登峰班)",
+          "sort_order": 128
+        },
+        {
+          "code": "615",
+          "name": "工科试验班 （吴健雄班）",
+          "sort_order": 129
+        }
+      ]
+    },
+    {
+      "code": "62",
+      "name": "未来技术学院",
+      "sort_order": 28,
+      "majors": [
+        {
+          "code": "622",
+          "name": "未来机器人（未来技术班）",
+          "sort_order": 130
+        }
+      ]
+    },
+    {
+      "code": "63",
+      "name": "集成电路学院",
+      "sort_order": 29,
+      "majors": [
+        {
+          "code": "633",
+          "name": "物理学类（电子科学）",
+          "sort_order": 131
+        },
+        {
+          "code": "63Q",
+          "name": "物理学类（电子科学）（强基）",
+          "sort_order": 132
+        },
+        {
+          "code": "630",
+          "name": "集成电路设计与集成系统",
+          "sort_order": 133
+        }
+      ]
+    },
+    {
+      "code": "71",
+      "name": "软件学院",
+      "sort_order": 30,
+      "majors": [
+        {
+          "code": "711",
+          "name": "软件工程",
+          "sort_order": 134
+        }
+      ]
+    },
+    {
+      "code": "75",
+      "name": "海外教育学院",
+      "sort_order": 31,
+      "majors": [
+        {
+          "code": "751",
+          "name": "临床医学（英语授课）",
+          "sort_order": 135
+        },
+        {
+          "code": "754",
+          "name": "法国EFREI联培项目",
+          "sort_order": 136
+        },
+        {
+          "code": "753",
+          "name": "海外教育学院来华留学生人文社科类",
+          "sort_order": 137
+        },
+        {
+          "code": "752",
+          "name": "海外教育学院来华留学生理工类",
+          "sort_order": 138
+        }
+      ]
+    }
+  ]
+}

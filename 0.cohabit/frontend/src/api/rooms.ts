@@ -66,7 +66,9 @@ export interface RoomSummary {
   status: RoomStatus
   gender: Gender | null
   college: string
+  college_code: string
   major: string
+  major_code: string
   tags: string[]
   owner: UserSummary | null
   member_preview: UserSummary[]
@@ -119,8 +121,8 @@ export interface PublicRoom {
 }
 
 export interface RoomSquareQuery {
-  /** 精确匹配专业；空字符串表示全部。 */
-  major?: string
+  /** 按目录专业 code 精确筛选；空字符串表示全部。 */
+  major_code?: string
   capacity?: 2 | 4 | 6 | null
   /** 需同时包含全部标签（AND）。 */
   tags?: string[]
@@ -201,8 +203,10 @@ function normalizeUser(value: unknown): UserSummary | null {
     avatar_key: asString(value.avatar_key, 'avatar-01'),
     gender: normalizeGender(value.gender) ?? 'MALE',
     college: asString(value.college),
+    college_code: asString(value.college_code),
     major: asString(value.major),
-    grade: asInt(value.grade, 1),
+    major_code: asString(value.major_code),
+    grade: asInt(value.grade, 2026),
   }
 }
 
@@ -265,7 +269,9 @@ export function normalizeRoomSummary(payload: unknown): RoomSummary {
     status: normalizeStatus(record.status),
     gender: normalizeGender(record.gender),
     college: asString(record.college),
+    college_code: asString(record.college_code),
     major: asString(record.major),
+    major_code: asString(record.major_code),
     tags: stringArray(record.tags),
     owner: normalizeUser(record.owner),
     member_preview: normalizeUrlList(record.member_preview, normalizeUser),
@@ -483,8 +489,8 @@ export async function fetchRoomSquare(query: RoomSquareQuery = {}): Promise<Pagi
     page: query.page && query.page > 1 ? query.page : 1,
     page_size: query.pageSize ?? ROOM_SQUARE_PAGE_SIZE,
   }
-  if (query.major) {
-    params.major = query.major
+  if (query.major_code) {
+    params.major_code = query.major_code
   }
   if (query.capacity) {
     params.capacity = query.capacity

@@ -13,8 +13,12 @@ export interface UserSummary {
   nickname: string
   avatar_key: string
   gender: Gender
+  /** 目录名称快照；页面展示用，匹配用 code。 */
   college: string
+  college_code: string
   major: string
+  major_code: string
+  /** 改造 v3：注册即 2026 级，不再由用户选择。 */
   grade: number
 }
 
@@ -27,7 +31,9 @@ export interface RoomSummary {
   status: RoomStatus
   gender?: Gender
   college?: string
+  college_code?: string
   major?: string
+  major_code?: string
   my_role?: RoomRole | null
 }
 
@@ -47,9 +53,9 @@ export interface RegisterPayload {
   password: string
   nickname: string
   gender: Gender
-  grade: number
-  college: string
-  major?: string
+  /** 只提交目录 code；名称由后端解析落库。 */
+  college_code: string
+  major_code: string
   invite_code?: string
 }
 
@@ -106,7 +112,9 @@ function normalizeRoom(value: unknown): RoomSummary | null {
       : 'RECRUITING',
     gender: value.gender === 'MALE' || value.gender === 'FEMALE' ? value.gender : undefined,
     college: typeof value.college === 'string' ? value.college : undefined,
+    college_code: typeof value.college_code === 'string' ? value.college_code : undefined,
     major: typeof value.major === 'string' ? value.major : undefined,
+    major_code: typeof value.major_code === 'string' ? value.major_code : undefined,
     my_role:
       value.my_role === 'OWNER' || value.my_role === 'MEMBER'
         ? value.my_role
@@ -128,8 +136,10 @@ function normalizeMe(payload: unknown): Me {
     avatar_key: asString(merged.avatar_key, 'avatar-01'),
     gender: merged.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
     college: asString(merged.college),
+    college_code: asString(merged.college_code),
     major: asString(merged.major),
-    grade: asNumber(merged.grade, 1),
+    major_code: asString(merged.major_code),
+    grade: asNumber(merged.grade, 2026),
     role: merged.role === 'ADMIN' ? 'ADMIN' : 'STUDENT',
     status: merged.status === 'DISABLED' ? 'DISABLED' : 'ACTIVE',
     profile_completeness: Math.min(100, Math.max(0, asNumber(merged.profile_completeness))),
@@ -274,14 +284,12 @@ export const useAuthStore = defineStore('auth', () => {
         password: payload.password,
         nickname: payload.nickname,
         gender: payload.gender,
-        grade: payload.grade,
-        college: payload.college,
+        college_code: payload.college_code,
+        major_code: payload.major_code,
       }
-      if (payload.major) {
-        body.major = payload.major
-      }
-      if (payload.invite_code) {
-        body.invite_code = payload.invite_code
+      const inviteCode = payload.invite_code?.trim()
+      if (inviteCode) {
+        body.invite_code = inviteCode
       }
       const { data } = await api.post<AuthResponse>('/auth/register', body, {
         skipAuthRefresh: true,
@@ -331,9 +339,11 @@ export const useAuthStore = defineStore('auth', () => {
       nickname: '预览用户',
       avatar_key: 'avatar-01',
       gender: 'MALE',
-      college: '计算机学院',
-      major: '',
-      grade: 1,
+      college: '计算机科学与工程学院',
+      college_code: '09',
+      major: '计算机科学与技术',
+      major_code: '0901',
+      grade: 2026,
       role: 'STUDENT',
       status: 'ACTIVE',
       profile_completeness: 100,

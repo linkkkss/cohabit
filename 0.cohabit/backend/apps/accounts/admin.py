@@ -24,7 +24,9 @@ USER_EXPORT_COLUMNS = (
     "gender",
     "grade",
     "college",
+    "college_code",
     "major",
+    "major_code",
     "role",
     "status",
     "is_staff",
@@ -59,7 +61,9 @@ class UserCreationForm(BaseUserCreationForm):
             "gender",
             "grade",
             "college",
+            "college_code",
             "major",
+            "major_code",
             "role",
             "status",
             "is_staff",
@@ -197,22 +201,65 @@ class UserAdmin(BaseUserAdmin):
         "role",
         "status",
         "college",
+        "college_code",
+        "major_code",
         "gender",
         "grade",
         "is_staff",
         "is_active",
         "created_at",
     )
-    list_filter = ("role", "status", "gender", "college", "is_staff", "is_active")
-    search_fields = ("uid", "email", "nickname", "college", "major")
+    list_filter = (
+        "role",
+        "status",
+        "gender",
+        "college",
+        "college_code",
+        "major_code",
+        "is_staff",
+        "is_active",
+    )
+    search_fields = (
+        "uid",
+        "email",
+        "nickname",
+        "college",
+        "college_code",
+        "major",
+        "major_code",
+    )
     ordering = ("-created_at",)
     readonly_fields = ("uid", "last_login", "created_at", "updated_at")
     filter_horizontal = ("groups", "user_permissions")
     actions = ("disable_users", "export_users_csv")
 
+    def get_readonly_fields(self, request, obj=None):
+        """编辑页只读展示年级与目录 code；已有账号在学生端和后台编辑表单都不提供修改入口。
+
+        新增页保持可填：管理员建号时仍可直接指定学院/专业 code（admin 不参与匹配，
+        允许留空）；已有账号的 grade/college_code/major_code 是注册时落库的快照，
+        避免后台误改造成名称与 code 不一致；确需纠错时用 shell/数据修复处理。
+        """
+        if obj is None:
+            return self.readonly_fields
+        return ("grade", "college_code", "major_code", *self.readonly_fields)
+
     fieldsets = (
         (None, {"fields": ("uid", "email", "password")}),
-        ("个人信息", {"fields": ("nickname", "gender", "grade", "college", "major")}),
+        (
+            "个人信息",
+            {
+                "fields": (
+                    "nickname",
+                    "gender",
+                    "grade",
+                    "college",
+                    "college_code",
+                    "major",
+                    "major_code",
+                )
+            },
+        ),
         ("角色与状态", {"fields": ("role", "status", "is_staff", "is_active", "is_superuser")}),
         ("权限", {"fields": ("groups", "user_permissions")}),
         ("时间", {"fields": ("last_login", "created_at", "updated_at")}),
@@ -228,7 +275,9 @@ class UserAdmin(BaseUserAdmin):
                     "gender",
                     "grade",
                     "college",
+                    "college_code",
                     "major",
+                    "major_code",
                     "role",
                     "status",
                     "is_staff",
@@ -283,7 +332,9 @@ class UserAdmin(BaseUserAdmin):
                 user.get_gender_display(),
                 user.grade,
                 user.college,
+                user.college_code,
                 user.major,
+                user.major_code,
                 user.get_role_display(),
                 user.get_status_display(),
                 user.is_staff,

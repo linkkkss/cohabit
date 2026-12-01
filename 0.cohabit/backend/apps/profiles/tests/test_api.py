@@ -34,9 +34,11 @@ def make_user(*, uid: str, email: str, gender: str = "MALE", college: str = "计
         password="Xk9#mQ2!zR7",
         nickname=nickname,
         gender=gender,
-        grade=2,
+        grade=2026,
         college=college,
+        college_code="09",
         major=major,
+        major_code="711",
     )
     return user
 
@@ -220,7 +222,9 @@ def make_room(owner: User, *, code: str = "AB12CD345", capacity: int = 4) -> Roo
         member_count=1,
         gender=owner.gender,
         college=owner.college,
+        college_code=owner.college_code,
         major=owner.major,
+        major_code=owner.major_code,
         tags=["考研"],
         status=Room.Status.RECRUITING,
     )

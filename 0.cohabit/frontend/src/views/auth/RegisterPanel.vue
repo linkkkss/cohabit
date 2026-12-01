@@ -2,6 +2,16 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorCode, apiErrorMessage } from '@/api/client'
+import {
+  collegeOptions,
+  fetchCatalog,
+  findCollege,
+  findMajor,
+  majorBelongsToCollege,
+  majorOptions,
+  type CatalogPayload,
+} from '@/api/catalog'
+import CatalogCombobox from '@/components/catalog/CatalogCombobox.vue'
 import { useAuthStore, type Gender } from '@/stores/auth'
 import { resolveAuthRedirect } from '@/router/redirect'
 import { isEmailLike, toFieldErrors, validationSummary } from '@/views/auth/form'
@@ -21,9 +31,8 @@ const form = reactive({
   password: '',
   nickname: '',
   gender: 'MALE' as Gender,
-  grade: 1,
-  college: '',
-  major: '',
+  college_code: '',
+  major_code: '',
   invite_code: '',
 })
 
@@ -36,6 +45,37 @@ const codeNotice = ref('')
 const devCodeHint = ref('')
 const emailTaken = ref(false)
 const emailInput = ref<HTMLInputElement | null>(null)
+
+const catalog = ref<CatalogPayload | null>(null)
+const catalogLoading = ref(false)
+const catalogError = ref('')
+
+const collegeOptionsList = computed(() => collegeOptions(catalog.value))
+const majorOptionsList = computed(() => majorOptions(catalog.value, form.college_code || undefined))
+const selectedCollege = computed(() => findCollege(catalog.value, form.college_code))
+
+const catalogDisabled = computed(() => catalogLoading.value || Boolean(catalogError.value))
+const collegePlaceholder = computed(() => {
+  if (catalogLoading.value) {
+    return '正在加载学院目录…'
+  }
+  if (catalogError.value) {
+    return '目录加载失败'
+  }
+  return '搜索学院代码或名称，例如 09 / 计算机'
+})
+const majorPlaceholder = computed(() => {
+  if (catalogLoading.value) {
+    return '正在加载专业目录…'
+  }
+  if (catalogError.value) {
+    return '目录加载失败'
+  }
+  if (selectedCollege.value) {
+    return `搜索 ${selectedCollege.value.name} 的专业`
+  }
+  return '可搜索全部专业，例如 090 / 计算机'
+})
 
 const sendLabel = computed(() => {
   if (sending.value) {
@@ -74,7 +114,54 @@ function focusEmail(): void {
   void nextTick(() => emailInput.value?.focus())
 }
 
+async function loadCatalog(): Promise<void> {
+  catalogLoading.value = true
+  catalogError.value = ''
+  try {
+    catalog.value = await fetchCatalog()
+  } catch {
+    catalog.value = null
+    catalogError.value = '学院与专业目录加载失败，请重试。'
+  } finally {
+    catalogLoading.value = false
+  }
+}
+
+function clearFieldError(field: string): void {
+  if (!fieldErrors.value[field]) {
+    return
+  }
+  const next = { ...fieldErrors.value }
+  delete next[field]
+  fieldErrors.value = next
+}
+
+/** 切换学院：保留本院专业，清空不兼容专业（§7.2）。 */
+function onCollegeChange(code: string): void {
+  form.college_code = code
+  clearFieldError('college_code')
+  if (form.major_code && !majorBelongsToCollege(catalog.value, form.major_code, code)) {
+    form.major_code = ''
+    clearFieldError('major_code')
+  }
+}
+
+/** 选择专业：未选学院或跨学院搜索时，自动回填所属学院（§7.2）。 */
+function onMajorChange(code: string): void {
+  form.major_code = code
+  clearFieldError('major_code')
+  if (!code) {
+    return
+  }
+  const major = findMajor(catalog.value, code)
+  if (major && major.college_code !== form.college_code) {
+    form.college_code = major.college_code
+    clearFieldError('college_code')
+  }
+}
+
 onMounted(() => {
+  void loadCatalog()
   if (props.active) {
     focusEmail()
   }
@@ -150,8 +237,6 @@ async function submit(): Promise<void> {
 
   const email = form.email.trim()
   const nickname = form.nickname.trim()
-  const college = form.college.trim()
-  const major = form.major.trim()
   const invite = form.invite_code.trim()
   const errors: Record<string, string> = {}
 
@@ -171,13 +256,21 @@ async function submit(): Promise<void> {
   } else if (nickname.length > 20) {
     errors.nickname = '昵称最多 20 个字。'
   }
-  if (!college) {
-    errors.college = '请填写学院。'
-  } else if (college.length > 50) {
-    errors.college = '学院最多 50 个字。'
+  if (!form.college_code) {
+    errors.college_code = '请选择学院。'
+  } else if (catalog.value && !findCollege(catalog.value, form.college_code)) {
+    errors.college_code = '请从目录中选择学院。'
   }
-  if (!Number.isInteger(form.grade) || form.grade < 1 || form.grade > 5) {
-    errors.grade = '请选择年级。'
+  if (!form.major_code) {
+    errors.major_code = '请选择专业。'
+  } else if (catalog.value && !findMajor(catalog.value, form.major_code)) {
+    errors.major_code = '请从目录中选择专业。'
+  } else if (
+    form.college_code &&
+    catalog.value &&
+    !majorBelongsToCollege(catalog.value, form.major_code, form.college_code)
+  ) {
+    errors.major_code = '所选专业不属于该学院，请重新选择。'
   }
 
   if (Object.keys(errors).length > 0) {
@@ -194,9 +287,8 @@ async function submit(): Promise<void> {
       password: form.password,
       nickname,
       gender: form.gender,
-      grade: form.grade,
-      college,
-      major,
+      college_code: form.college_code,
+      major_code: form.major_code,
       invite_code: invite,
     })
     await router.push(resolveAuthRedirect(auth, route.query.redirect))
@@ -310,16 +402,10 @@ async function submit(): Promise<void> {
         </p>
       </div>
 
-      <div class="field">
-        <label for="reg-grade">年级</label>
-        <select id="reg-grade" v-model.number="form.grade" name="grade" required>
-          <option :value="1">大一</option>
-          <option :value="2">大二</option>
-          <option :value="3">大三</option>
-          <option :value="4">大四</option>
-          <option :value="5">大五</option>
-        </select>
-        <p v-if="fieldErrors.grade" class="field-error">{{ fieldErrors.grade }}</p>
+      <div class="field readonly-field">
+        <span class="readonly-label">年级</span>
+        <p id="reg-grade" class="readonly-value">2026 级</p>
+        <p class="fine">注册即 2026 级，不可修改。</p>
       </div>
     </div>
 
@@ -338,38 +424,53 @@ async function submit(): Promise<void> {
       <p class="fine">为了同性别组寝，注册后不能修改。</p>
     </fieldset>
 
+    <div v-if="catalogError" class="catalog-status" role="alert">
+      <p class="field-error">{{ catalogError }}</p>
+      <button class="link-button" type="button" @click="loadCatalog">重试加载目录</button>
+    </div>
+
     <div class="form-row">
       <div class="field">
         <label for="reg-college">学院</label>
-        <input
-          id="reg-college"
-          v-model.trim="form.college"
-          type="text"
-          name="organization"
-          autocomplete="organization"
-          maxlength="50"
-          placeholder="计算机学院"
-          required
-          :aria-invalid="Boolean(fieldErrors.college)"
-          :aria-describedby="fieldErrors.college ? 'reg-college-error' : undefined"
+        <CatalogCombobox
+          input-id="reg-college"
+          name="college"
+          aria-label="学院"
+          :model-value="form.college_code"
+          :options="collegeOptionsList"
+          :placeholder="collegePlaceholder"
+          :disabled="catalogDisabled"
+          empty-text="没有匹配的学院，请检查代码或名称"
+          @update:model-value="onCollegeChange"
         />
-        <p v-if="fieldErrors.college" id="reg-college-error" class="field-error">
-          {{ fieldErrors.college }}
+        <p v-if="fieldErrors.college_code" id="reg-college-error" class="field-error">
+          {{ fieldErrors.college_code }}
         </p>
       </div>
 
       <div class="field">
-        <label for="reg-major">专业（选填）</label>
-        <input
-          id="reg-major"
-          v-model.trim="form.major"
-          type="text"
+        <label for="reg-major">专业</label>
+        <CatalogCombobox
+          input-id="reg-major"
           name="major"
-          maxlength="50"
-          placeholder="软件工程"
+          aria-label="专业"
+          :model-value="form.major_code"
+          :options="majorOptionsList"
+          :placeholder="majorPlaceholder"
+          :disabled="catalogDisabled"
+          empty-text="没有匹配的专业，请检查代码或名称"
+          @update:model-value="onMajorChange"
         />
+        <p v-if="fieldErrors.major_code" id="reg-major-error" class="field-error">
+          {{ fieldErrors.major_code }}
+        </p>
+        <p v-else-if="!catalogDisabled" class="fine">
+          {{ selectedCollege ? '仅显示本院专业；清空学院可搜索全部专业。' : '可搜索全部专业，选中后自动填学院。' }}
+        </p>
       </div>
     </div>
+
+    <p class="fine catalog-notice">学院与专业注册后不可修改，请确认后再提交。</p>
 
     <div class="field">
       <label for="reg-invite">邀请码（如有）</label>
@@ -403,3 +504,41 @@ async function submit(): Promise<void> {
     <button class="link-button" type="button" @click="emit('switch', 'login')">直接登录</button>
   </p>
 </template>
+
+<style scoped>
+.readonly-field {
+  align-content: start;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 10px 13px;
+  background: var(--sand);
+}
+
+.readonly-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.readonly-value {
+  margin: 0;
+  font-size: 15px;
+}
+
+.readonly-field .fine {
+  margin: 0;
+}
+
+.catalog-status {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.catalog-status .field-error {
+  margin: 0;
+}
+
+.catalog-notice {
+  margin: 0;
+}
+</style>

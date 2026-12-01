@@ -23,16 +23,32 @@ def _clear_cache():
     cache.clear()
 
 
-def make_user(*, uid: str, email: str, gender: str = "MALE", major: str = "软件工程", college: str = "计算机学院", nickname: str = "同学") -> User:
+COLLEGE_CODES = {"计算机学院": "09", "建筑学院": "01", "外国语学院": "17"}
+MAJOR_CODES = {"软件工程": "711", "计算机科学": "090"}
+
+
+def make_user(
+    *,
+    uid: str,
+    email: str,
+    gender: str = "MALE",
+    major: str = "软件工程",
+    college: str = "计算机学院",
+    college_code: str | None = None,
+    major_code: str | None = None,
+    nickname: str = "同学",
+) -> User:
     return User.objects.create_user(
         uid=uid,
         email=email,
         password="Xk9#mQ2!zR7",
         nickname=nickname,
         gender=gender,
-        grade=2,
+        grade=2026,
         college=college,
+        college_code=college_code or COLLEGE_CODES.get(college, "09"),
         major=major,
+        major_code=major_code or MAJOR_CODES.get(major, "090"),
     )
 
 
@@ -83,6 +99,11 @@ def test_match_list_sorted_and_complete_payload():
 
 
 def test_match_filters_and_pagination():
+    from apps.catalog.models import College, Major
+
+    college = College.objects.create(code="09", name="计算机学院", sort_order=1)
+    Major.objects.create(code="090", name="计算机科学", college=college, sort_order=1)
+    Major.objects.create(code="711", name="软件工程", college=college, sort_order=2)
     seeker = make_user(uid="0000000005", email="s5@stu.edu.cn")
     complete(seeker)
     same = make_user(uid="0000000006", email="t6@stu.edu.cn", major="软件工程")
@@ -91,7 +112,7 @@ def test_match_filters_and_pagination():
     complete(other)
 
     client = auth_client(seeker)
-    major_filtered = client.get("/api/match", {"major": "软件工程"}).json()
+    major_filtered = client.get("/api/match", {"major_code": "711"}).json()
     assert [item["target"]["uid"] for item in major_filtered["results"]] == [same.uid]
 
     tag_filtered = client.get("/api/match", {"tags": "zzz-not-exist"})
@@ -106,6 +127,24 @@ def test_match_filters_and_pagination():
     assert paged["count"] == 2 and len(paged["results"]) == 1
     truncated = client.get("/api/match", {"page_size": 500})
     assert truncated.status_code == 200
+
+
+def test_match_major_code_filter_rejects_unknown_or_foreign_major():
+    from apps.catalog.models import College, Major
+
+    seeker = make_user(uid="0000000021", email="s21@stu.edu.cn")
+    complete(seeker)
+    client = auth_client(seeker)
+
+    unknown = client.get("/api/match", {"major_code": "999"})
+    assert unknown.status_code == 400
+    assert unknown.json()["detail"]["fields"]["major_code"]["code"] == "INVALID"
+
+    other = College.objects.create(code="17", name="外国语学院", sort_order=17)
+    Major.objects.create(code="171", name="英语", college=other, sort_order=1)
+    foreign = client.get("/api/match", {"major_code": "171"})
+    assert foreign.status_code == 400
+    assert foreign.json()["detail"]["fields"]["major_code"]["code"] == "INVALID"
 
 
 def test_match_detail_and_score_endpoints():

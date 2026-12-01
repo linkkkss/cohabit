@@ -1,24 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TagOption } from '@/api/profiles'
+import type { MajorOption } from '@/api/catalog'
+import CatalogCombobox from '@/components/catalog/CatalogCombobox.vue'
 import { groupTagOptions } from '@/components/rooms/tagOptions'
 
 /**
  * 广场筛选（docs/04 §4.3、docs/05 §4.4）。
  *
- * 后端只接受 `major` / `capacity` / `tags` 三个筛选；广场本身已经限定在
+ * 后端接受 `major_code` / `capacity` / `tags` 三个筛选；广场本身已经限定在
  * 「本学院 + 同性别」，所以这里不再提供学院下拉，只把范围写清楚。
+ * 专业只列本院系目录选项，默认空字符串 = 全部专业；卡片只显示名称。
  */
 export interface RoomFilterValue {
-  major: string
+  majorCode: string
   capacity: 2 | 4 | 6 | null
   tags: string[]
 }
 
 const props = defineProps<{
   modelValue: RoomFilterValue
-  /** 本学院可选的专业（docs/03 §1）；为空时只显示「全部专业」。 */
-  majorOptions: string[]
+  /** 本学院可选的专业目录项；为空时专业筛选暂不可用。 */
+  majorOptions: MajorOption[]
   college: string
   tagOptions: TagOption[]
   busy?: boolean
@@ -40,8 +43,8 @@ function setCapacity(value: 2 | 4 | 6 | null): void {
   patch({ capacity: value })
 }
 
-function setMajor(value: string): void {
-  patch({ major: value })
+function setMajorCode(value: string): void {
+  patch({ majorCode: value })
 }
 
 function toggleTag(name: string): void {
@@ -55,7 +58,7 @@ const groupedTags = computed(() => groupTagOptions(props.tagOptions))
 
 const activeCount = computed(
   () =>
-    (props.modelValue.major ? 1 : 0) +
+    (props.modelValue.majorCode ? 1 : 0) +
     (props.modelValue.capacity ? 1 : 0) +
     props.modelValue.tags.length,
 )
@@ -92,30 +95,20 @@ const activeCount = computed(
     </div>
 
     <div class="filter-group">
-      <span class="eyebrow">专业</span>
-      <div v-if="majorOptions.length" class="chip-row">
-        <button
-          type="button"
-          class="chip"
-          :class="{ 'chip-coral': modelValue.major === '' }"
-          :aria-pressed="modelValue.major === ''"
-          @click="setMajor('')"
-        >
-          全部专业
-        </button>
-        <button
-          v-for="major in majorOptions"
-          :key="major"
-          type="button"
-          class="chip"
-          :class="{ 'chip-coral': modelValue.major === major }"
-          :aria-pressed="modelValue.major === major"
-          @click="setMajor(major)"
-        >
-          {{ major }}
-        </button>
-      </div>
-      <p v-else class="fine">资料里还没有学院，暂时只看全部专业。</p>
+      <label class="eyebrow" for="room-major-filter">专业</label>
+      <CatalogCombobox
+        input-id="room-major-filter"
+        aria-label="按专业筛选寝室"
+        :model-value="modelValue.majorCode"
+        :options="majorOptions"
+        :disabled="!majorOptions.length"
+        placeholder="全部专业（可按代码或名称检索）"
+        empty-text="没有匹配的专业"
+        @update:model-value="setMajorCode"
+      />
+      <p v-if="!majorOptions.length" class="fine">
+        专业目录暂不可用，当前显示全部专业。
+      </p>
     </div>
 
     <div v-if="tagOptions.length" class="filter-group">

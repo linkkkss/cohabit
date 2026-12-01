@@ -33,7 +33,9 @@ ROOM_EXPORT_COLUMNS = (
     "member_count",
     "gender",
     "college",
+    "college_code",
     "major",
+    "major_code",
     "status",
     "created_at",
 )
@@ -82,6 +84,7 @@ class RoomAdmin(admin.ModelAdmin):
         "member_count",
         "gender",
         "college",
+        "college_code",
         "status",
         "created_at",
     )
@@ -98,7 +101,9 @@ class RoomAdmin(admin.ModelAdmin):
         "owner__uid",
         "owner__nickname",
         "college",
+        "college_code",
         "major",
+        "major_code",
     )
     raw_id_fields = ("owner",)
     # 寝室号由服务端生成；member_count 由服务层维护，Admin 不直接改。
@@ -188,7 +193,9 @@ class RoomAdmin(admin.ModelAdmin):
                 room.member_count,
                 room.get_gender_display(),
                 room.college,
+                room.college_code,
                 room.major,
+                room.major_code,
                 room.get_status_display(),
                 _iso(room.created_at),
             )

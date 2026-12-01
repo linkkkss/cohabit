@@ -17,9 +17,10 @@ import ContactPanel from '@/components/profile/ContactPanel.vue'
 import ConfirmDialog from '@/components/rooms/ConfirmDialog.vue'
 
 /**
- * 设置页（docs/05 §7、开发手册 §6.1）：基础资料、联系方式、拉黑列表、账号与安全。
+ * 设置页（docs/05 §7、开发手册 §6.1、改造 v3 §7.3）：基础资料、联系方式、拉黑列表、账号与安全。
  *
- * - 基础资料走 `PUT /api/me`，性别/邮箱只读；保存后重新拉取 `GET /api/me`；
+ * - 只有昵称可写；年级固定 2026 级，学院/专业在注册时确定，全部只读；
+ * - 基础资料走 `PUT /api/me`（仅 nickname），保存后重新拉取 `GET /api/me`；
  * - 联系方式复用 ContactPanel（仅本人可见，脱敏展示）；
  * - 拉黑列表走 `GET/DELETE /api/blocks`，空态/错误/加载齐全；
  * - 注销账号走 `DELETE /api/me`，需要输入「注销」二次确认。
@@ -29,19 +30,10 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const GENDER_LABELS: Record<string, string> = { MALE: '男', FEMALE: '女' }
-const GRADES = [
-  { value: 1, label: '大一' },
-  { value: 2, label: '大二' },
-  { value: 3, label: '大三' },
-  { value: 4, label: '大四' },
-  { value: 5, label: '大五' },
-]
+const FIXED_GRADE_LABEL = '2026 级'
 
 const form = reactive({
   nickname: '',
-  grade: 1,
-  college: '',
-  major: '',
 })
 const issues = reactive<Record<string, string>>({})
 const saving = ref(false)
@@ -60,9 +52,6 @@ function fillFromUser(): void {
     return
   }
   form.nickname = user.nickname
-  form.grade = user.grade || 1
-  form.college = user.college
-  form.major = user.major
 }
 
 function validate(): boolean {
@@ -72,19 +61,6 @@ function validate(): boolean {
     issues.nickname = '请填写昵称。'
   } else if (nickname.length > 20) {
     issues.nickname = '昵称最多 20 个字。'
-  }
-  if (!Number.isInteger(form.grade) || form.grade < 1 || form.grade > 5) {
-    issues.grade = '请选择年级。'
-  }
-  if (!form.college.trim()) {
-    issues.college = '请填写学院。'
-  } else if (form.college.trim().length > 50) {
-    issues.college = '学院最多 50 个字。'
-  }
-  if (!form.major.trim()) {
-    issues.major = '请填写专业。'
-  } else if (form.major.trim().length > 50) {
-    issues.major = '专业最多 50 个字。'
   }
   return Object.keys(issues).length === 0
 }
@@ -102,9 +78,6 @@ async function saveProfile(): Promise<void> {
   try {
     await updateMe({
       nickname: form.nickname.trim(),
-      grade: form.grade,
-      college: form.college.trim(),
-      major: form.major.trim(),
     })
     await auth.fetchMe()
     fillFromUser()
@@ -285,7 +258,9 @@ onMounted(() => {
       <section class="card settings-card" aria-labelledby="settings-basic-title">
         <div class="settings-head">
           <h2 id="settings-basic-title">基础资料</h2>
-          <p class="fine">昵称、年级、学院和专业会展示在匹配卡片和公开摘要里。</p>
+          <p class="fine">
+            昵称会展示在匹配卡片和公开摘要里；学院、专业与年级在注册时确定，注册后不可修改。
+          </p>
         </div>
 
         <form class="form-grid" novalidate @submit.prevent="saveProfile">
@@ -311,49 +286,28 @@ onMounted(() => {
               <p v-if="issues.nickname" class="field-error">{{ issues.nickname }}</p>
             </label>
 
-            <div class="field">
-              <label for="settings-grade">年级</label>
-              <select
-                id="settings-grade"
-                v-model.number="form.grade"
-                name="grade"
-                :aria-invalid="Boolean(issues.grade)"
-              >
-                <option v-for="grade in GRADES" :key="grade.value" :value="grade.value">
-                  {{ grade.label }}
-                </option>
-              </select>
-              <p v-if="issues.grade" class="field-error">{{ issues.grade }}</p>
+            <div class="field readonly-field">
+              <span class="readonly-label">年级</span>
+              <p class="readonly-value">{{ FIXED_GRADE_LABEL }}</p>
+              <p class="fine">注册即 2026 级，不可修改。</p>
             </div>
           </div>
 
           <div class="form-row">
-            <label class="field" for="settings-college">
-              <span>学院</span>
-              <input
-                id="settings-college"
-                v-model="form.college"
-                name="college"
-                type="text"
-                maxlength="50"
-                :aria-invalid="Boolean(issues.college)"
-              />
-              <p v-if="issues.college" class="field-error">{{ issues.college }}</p>
-            </label>
+            <div class="field readonly-field">
+              <span class="readonly-label">学院</span>
+              <p class="readonly-value">{{ auth.user?.college || '未填写' }}</p>
+            </div>
 
-            <label class="field" for="settings-major">
-              <span>专业</span>
-              <input
-                id="settings-major"
-                v-model="form.major"
-                name="major"
-                type="text"
-                maxlength="50"
-                :aria-invalid="Boolean(issues.major)"
-              />
-              <p v-if="issues.major" class="field-error">{{ issues.major }}</p>
-            </label>
+            <div class="field readonly-field">
+              <span class="readonly-label">专业</span>
+              <p class="readonly-value">{{ auth.user?.major || '未填写' }}</p>
+            </div>
           </div>
+
+          <p class="fine">
+            学院/专业在注册时确定，注册后不可修改；如需纠错请联系管理员。
+          </p>
 
           <div class="form-row readonly-row">
             <div class="field readonly-field">
@@ -369,7 +323,7 @@ onMounted(() => {
           </div>
 
           <div class="settings-actions">
-            <p class="fine">修改后点击保存；邮箱和性别需要联系管理员处理。</p>
+            <p class="fine">只有昵称可以修改；学院、专业、年级与性别如需纠错请联系管理员。</p>
             <button type="submit" class="btn btn-primary" :disabled="saving">
               {{ saving ? '保存中…' : '保存资料' }}
             </button>

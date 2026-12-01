@@ -30,9 +30,8 @@ def register_payload(**overrides: object) -> dict[str, object]:
         "password": PASSWORD,
         "nickname": "小满",
         "gender": "FEMALE",
-        "grade": 2,
-        "college": "计算机学院",
-        "major": "软件工程",
+        "college_code": "09",
+        "major_code": "090",
     }
     payload.update(overrides)
     return payload
@@ -89,6 +88,11 @@ def test_register_creates_user_and_sets_cookie(client):
     assert user.email == "lily@stu.edu.cn"
     assert user.uid == body["user"]["uid"]
     assert user.check_password(PASSWORD)
+    assert (user.grade, user.college_code, user.major_code) == (2026, "09", "090")
+    assert (user.college, user.major) == ("计算机科学与工程学院", "计算机科学与技术")
+    assert body["user"]["college_code"] == "09"
+    assert body["user"]["major_code"] == "090"
+    assert body["user"]["grade"] == 2026
 
     cookie = cookie_of(response)
     assert cookie["httponly"] is True
@@ -132,6 +136,43 @@ def test_register_validates_fields(client):
     body = response.json()
     assert body["code"] == "VALIDATION_ERROR"
     assert "password" in body["detail"]["fields"]
+
+
+@pytest.mark.parametrize("field", ["college_code", "major_code"])
+def test_register_requires_catalog_codes(client, field):
+    payload = register_payload()
+    payload.pop(field)
+
+    response = client.post("/api/auth/register", payload, format="json")
+
+    assert response.status_code == 400
+    assert field in response.json()["detail"]["fields"]
+
+
+def test_register_rejects_unknown_or_inactive_college(client):
+    unknown = register(client, college_code="99")
+    assert unknown.status_code == 400
+    assert unknown.json()["detail"]["fields"]["college_code"]["code"] == "INVALID"
+
+    from apps.catalog.models import College
+
+    College.objects.filter(code="09").update(is_active=False)
+    inactive = register(client)
+    assert inactive.status_code == 400
+    assert inactive.json()["detail"]["fields"]["college_code"]["code"] == "INVALID"
+
+
+def test_register_rejects_major_from_another_college(client):
+    from apps.catalog.models import College, Major
+
+    other = College.objects.create(code="17", name="外国语学院", sort_order=17)
+    Major.objects.create(code="173", name="英语", college=other, sort_order=1)
+
+    response = register(client, college_code="17")
+
+    assert response.status_code == 400
+    body = response.json()
+    assert body["detail"]["fields"]["major_code"]["code"] == "MAJOR_COLLEGE_MISMATCH"
 
 
 def test_login_success_and_wrong_password(client):
@@ -259,7 +300,9 @@ def test_me_returns_contract_shape(client):
         "avatar_key",
         "gender",
         "college",
+        "college_code",
         "major",
+        "major_code",
         "grade",
         "role",
         "status",

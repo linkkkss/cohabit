@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.exceptions import ApiError, accounts_exception_handler
 from apps.accounts.permissions import IsStudentOrReadOnly
+from apps.catalog.models import Major
 from apps.connections.models import OPEN_STATUSES, ConnectionRequest
 
 from . import services, transfer_services
@@ -63,7 +64,22 @@ class RoomSquareView(RoomAPIView):
 
     def get(self, request):  # noqa: ANN201
         params = request.query_params
-        major = (params.get("major") or "").strip() or None
+        major_code = (params.get("major_code") or "").strip() or None
+        if major_code:
+            major = Major.objects.filter(code=major_code, is_active=True).select_related("college").first()
+            if major is None or major.college.code != request.user.college_code:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "专业代码不合法",
+                    detail={
+                        "fields": {
+                            "major_code": {
+                                "code": "INVALID",
+                                "message": "专业不存在或不属于本人学院。",
+                            }
+                        }
+                    },
+                )
         capacity = None
         raw_capacity = (params.get("capacity") or "").strip()
         if raw_capacity:
@@ -80,7 +96,7 @@ class RoomSquareView(RoomAPIView):
 
         queryset = services.square_rooms(
             request.user,
-            major=major,
+            major_code=major_code,
             capacity=capacity,
             tags=tags,
         )
@@ -123,7 +139,7 @@ def _square_can_apply(
         return False
     if room.status != Room.Status.RECRUITING or room.member_count >= room.capacity:
         return False
-    return room.gender == viewer.gender and room.college == viewer.college
+    return room.gender == viewer.gender and room.college_code == viewer.college_code
 
 
 class RoomMineView(RoomAPIView):

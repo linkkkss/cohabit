@@ -19,7 +19,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts import conf, throttling
 from apps.accounts.exceptions import ApiError
-from apps.accounts.models import InviteCode, User
+from apps.accounts.models import GRADE_2026, InviteCode, User
+from apps.catalog.models import College, Major
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +93,32 @@ def _consume_invite(raw_code: Any) -> None:
     invite.save(update_fields=["used_count", "updated_at"])
 
 
+def _field_error(field: str, code: str, message: str) -> ApiError:
+    return ApiError(
+        "VALIDATION_ERROR",
+        detail={"fields": {field: {"code": code, "message": message}}},
+    )
+
+
+def _resolve_catalog(college_code: Any, major_code: Any) -> tuple[College, Major]:
+    """按代码解析启用的学院/专业，并校验专业归属（改造 v3 §4.1）。"""
+    college_value = str(college_code or "").strip()
+    major_value = str(major_code or "").strip()
+    college = College.objects.filter(code=college_value, is_active=True).first()
+    if college is None:
+        raise _field_error("college_code", "INVALID", "学院不存在或已停用。")
+    major = Major.objects.filter(code=major_value, is_active=True).first()
+    if major is None:
+        raise _field_error("major_code", "INVALID", "专业不存在或已停用。")
+    if major.college_id != college.id:
+        raise _field_error(
+            "major_code", "MAJOR_COLLEGE_MISMATCH", "该专业不属于所选学院。"
+        )
+    return college, major
+
+
 def register_user(data: dict[str, Any], *, client_ip: str) -> User:
-    """注册：限频 → 验证码 → 邮箱唯一 → 占用邀请码并建号（同一事务）。"""
+    """注册：限频 → 验证码 → 邮箱唯一 → 目录解析 → 占用邀请码并建号。"""
     throttling.enforce_register(client_ip)
     email = str(data["email"]).strip().lower()
     _verify_code(email, str(data["code"]))
@@ -102,6 +127,7 @@ def register_user(data: dict[str, Any], *, client_ip: str) -> User:
         raise ApiError("INVITE_REQUIRED", status_code=403)
     if User.objects.filter(email=email).exists():
         raise ApiError("EMAIL_TAKEN", status_code=409)
+    college, major = _resolve_catalog(data["college_code"], data["major_code"])
     try:
         with transaction.atomic():
             _consume_invite(invite_code)
@@ -110,9 +136,11 @@ def register_user(data: dict[str, Any], *, client_ip: str) -> User:
                 password=data["password"],
                 nickname=data["nickname"],
                 gender=data["gender"],
-                grade=data["grade"],
-                college=data["college"],
-                major=data.get("major", ""),
+                grade=GRADE_2026,
+                college=college.name,
+                college_code=college.code,
+                major=major.name,
+                major_code=major.code,
             )
     except IntegrityError as exc:  # 并发注册同一邮箱
         raise ApiError("EMAIL_TAKEN", status_code=409) from exc

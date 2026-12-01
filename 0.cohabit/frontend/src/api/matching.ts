@@ -12,7 +12,9 @@ export interface MatchTarget {
   avatar_key: string
   gender: 'MALE' | 'FEMALE'
   college: string
+  college_code: string
   major: string
+  major_code: string
   grade: number
   completeness: number
   tags: string[]
@@ -70,8 +72,8 @@ export interface Paginated<T> {
 export interface MatchQuery {
   page?: number
   pageSize?: number
-  /** 精确匹配（v1）。 */
-  major?: string
+  /** 精确匹配目录专业；空字符串表示全部。 */
+  major_code?: string
   /** 候选需同时包含全部标签（AND）。 */
   tags?: string[]
   minScore?: number
@@ -114,7 +116,9 @@ function normalizeTarget(value: unknown): MatchTarget {
     avatar_key: asString(record.avatar_key, 'avatar-01'),
     gender: record.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
     college: asString(record.college),
+    college_code: asString(record.college_code),
     major: asString(record.major),
+    major_code: asString(record.major_code),
     grade: asInt(record.grade, 1),
     completeness: clamp(asInt(record.completeness, 0), 0, 100),
     tags: stringArray(record.tags),
@@ -208,8 +212,8 @@ export async function fetchMatches(query: MatchQuery = {}): Promise<Paginated<Ma
     page: query.page && query.page > 1 ? query.page : 1,
     page_size: query.pageSize ?? DEFAULT_PAGE_SIZE,
   }
-  if (query.major) {
-    params.major = query.major
+  if (query.major_code) {
+    params.major_code = query.major_code
   }
   if (query.tags?.length) {
     params.tags = query.tags.join(',')

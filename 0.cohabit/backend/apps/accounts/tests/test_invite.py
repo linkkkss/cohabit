@@ -37,9 +37,8 @@ def payload(**overrides: object) -> dict[str, object]:
         "password": PASSWORD,
         "nickname": "小满",
         "gender": "FEMALE",
-        "grade": 2,
-        "college": "计算机学院",
-        "major": "软件工程",
+        "college_code": "09",
+        "major_code": "090",
     }
     data.update(overrides)
     return data

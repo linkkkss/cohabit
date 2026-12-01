@@ -6,7 +6,8 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
@@ -25,6 +26,15 @@ INVITE_CODE_VALIDATOR = RegexValidator(
     INVITE_CODE_PATTERN,
     "邀请码须为 8–12 位大写字母数字",
 )
+
+# 2026 级改造：grade 表示入学年份，当前只允许 2026（docs/待确认-院系专业目录改造 §4.1）。
+GRADE_2026 = 2026
+
+
+def validate_grade(value: int) -> None:
+    """只接受 2026 级；不再兼容 1–5 的旧年级语义。"""
+    if value != GRADE_2026:
+        raise ValidationError("年级按入学年份记录，当前仅支持 2026 级", code="invalid_grade")
 
 
 def generate_invite_code(length: int = INVITE_CODE_LENGTH) -> str:
@@ -125,12 +135,29 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
     nickname = models.CharField("昵称", max_length=20)
     gender = models.CharField("性别", max_length=10, choices=Gender.choices)
     grade = models.PositiveSmallIntegerField(
-        "年级",
-        default=1,
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        "年级（入学年份）",
+        default=GRADE_2026,
+        validators=[validate_grade],
+        help_text="按入学年份记录，2026 级统一为 2026",
     )
     college = models.CharField("学院", max_length=50, db_index=True)
+    college_code = models.CharField(
+        "学院代码",
+        max_length=8,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="catalog_college.code，注册时与名称快照一起写入",
+    )
     major = models.CharField("专业", max_length=50, blank=True, default="")
+    major_code = models.CharField(
+        "专业代码",
+        max_length=8,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="catalog_major.code，注册时与名称快照一起写入",
+    )
     role = models.CharField("角色", max_length=10, choices=Role.choices, default=Role.STUDENT)
     status = models.CharField("状态", max_length=10, choices=Status.choices, default=Status.ACTIVE)
     is_staff = models.BooleanField("可访问后台", default=False)

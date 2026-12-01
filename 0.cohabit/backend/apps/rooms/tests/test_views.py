@@ -111,11 +111,46 @@ def test_square_filters_by_major_capacity_and_tags():
     viewer = make_user(uid="1000000009", email="viewer@example.com", nickname="小周")
     client = auth_client(viewer)
 
-    assert body(client.get("/api/rooms?major=软件工程"))["count"] == 2
+    assert body(client.get("/api/rooms?major_code=711"))["count"] == 2
     assert body(client.get("/api/rooms?capacity=6"))["count"] == 2
-    combo = body(client.get("/api/rooms?major=软件工程&capacity=6&tags=早睡"))
+    combo = body(client.get("/api/rooms?major_code=711&capacity=6&tags=早睡"))
     assert [row["code"] for row in combo["results"]] == [target.code]
     assert combo["results"][0]["tags"] == ["早睡"]
+
+
+def test_square_rejects_invalid_major_code(owner, member, stranger):
+    make_room(owner, members=(member,))
+    client = auth_client(stranger)
+
+    response = client.get("/api/rooms?major_code=999")
+
+    assert response.status_code == 400
+    body_ = response.json()
+    assert body_["code"] == "VALIDATION_ERROR"
+    assert body_["detail"]["fields"]["major_code"]["code"] == "INVALID"
+
+
+def test_square_rejects_major_from_another_college(owner, member, stranger):
+    from apps.catalog.models import College, Major
+
+    other = College.objects.create(code="17", name="外国语学院", sort_order=17)
+    Major.objects.create(code="171", name="英语", college=other, sort_order=1)
+    make_room(owner, members=(member,))
+
+    response = auth_client(stranger).get("/api/rooms?major_code=171")
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["fields"]["major_code"]["code"] == "INVALID"
+
+
+def test_square_ignores_legacy_major_name_parameter():
+    fresh_room(major="软件工程")
+    fresh_room(major="计算机科学")
+    viewer = make_user(uid="1000000021", email="legacy@example.com")
+
+    body = auth_client(viewer).get("/api/rooms?major=软件工程").json()
+
+    assert body["count"] == 2
 
 
 def test_square_excludes_rooms_user_has_left(owner, member, stranger):
@@ -311,7 +346,8 @@ def test_detail_visible_to_same_college_and_gender_stranger(room, stranger):
 
 def test_detail_hidden_from_other_college(room, stranger):
     room.college = "外国语学院"
-    room.save(update_fields=["college"])
+    room.college_code = "17"
+    room.save(update_fields=["college", "college_code"])
 
     response = auth_client(stranger).get(f"/api/rooms/{room.code}")
 

@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     "apps.connections",
     "apps.notifications",
     "apps.adminops",
+    "apps.catalog",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

@@ -21,9 +21,11 @@ def make_user(*, uid: str, email: str, nickname: str = "小明") -> User:
         password="Xk9#mQ2!zR7",
         nickname=nickname,
         gender="MALE",
-        grade=2,
+        grade=2026,
         college="计算机学院",
+        college_code="09",
         major="软件工程",
+        major_code="711",
     )
 
 

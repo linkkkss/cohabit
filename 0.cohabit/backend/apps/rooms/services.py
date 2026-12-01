@@ -313,7 +313,9 @@ def create_room_for_pair(
             raise ActionForbidden("对方账号已被禁用", detail={"reason": "TARGET_DISABLED"})
         if initiator_row.gender != target_row.gender:
             raise ActionForbidden("性别不一致，无法组寝")
-        if initiator_row.college != target_row.college:
+        if not initiator_row.college_code:
+            raise ActionForbidden("院系信息不完整，无法创建寝室")
+        if initiator_row.college_code != target_row.college_code:
             raise ActionForbidden("学院不一致，无法组寝")
 
         # docs/04 §1.9：房主（initiator）每日最多创建 5 间寝室。
@@ -342,7 +344,9 @@ def create_room_for_pair(
             member_count=2,
             gender=initiator_row.gender,
             college=initiator_row.college,
+            college_code=initiator_row.college_code,
             major=initiator_row.major or "",
+            major_code=initiator_row.major_code or "",
             tags=merge_pair_tags(initiator_row, target_row),
             status=(
                 Room.Status.FULL
@@ -1086,16 +1090,16 @@ def _blocked_user_ids(viewer: User) -> set[int]:
 def square_rooms(
     viewer: User,
     *,
-    major: str | None = None,
+    major_code: str | None = None,
     capacity: int | None = None,
     tags: list[str] | None = None,
 ) -> QuerySet[Room]:
-    """广场：同学院同性别、仅 RECRUITING 且有空位（docs/02 §4.10）。"""
+    """广场：同学院代码同性别、仅 RECRUITING 且有空位（改造 v3 §4.5）。"""
     queryset = (
         Room.objects.filter(
             status=Room.Status.RECRUITING,
             member_count__lt=F("capacity"),
-            college=viewer.college,
+            college_code=viewer.college_code,
             gender=viewer.gender,
         )
         .select_related("owner")
@@ -1108,8 +1112,8 @@ def square_rooms(
     blocked = _blocked_user_ids(viewer)
     if blocked:
         queryset = queryset.exclude(owner_id__in=blocked)
-    if major:
-        queryset = queryset.filter(major=major)
+    if major_code:
+        queryset = queryset.filter(major_code=major_code)
     if capacity is not None:
         queryset = queryset.filter(capacity=normalize_capacity(capacity))
     for tag in tags or []:
@@ -1152,7 +1156,7 @@ def get_room_for_viewer(
     if membership is not None:
         # 曾经是成员但已离开/被移除：非终态房间不再可见（R-13 不可重进）。
         raise RoomNotFound()
-    if viewer.college != room.college or viewer.gender != room.gender:
+    if viewer.college_code != room.college_code or viewer.gender != room.gender:
         raise RoomNotFound()
     return room, None
 

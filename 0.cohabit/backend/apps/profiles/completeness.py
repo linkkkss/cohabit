@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from apps.accounts.models import GRADE_2026
 from apps.profiles.constants import (
     HARD_OPTION_MAP,
     HARD_QUESTION_ORDER,
@@ -46,7 +47,7 @@ def _basic_score(user: Any) -> int:
     if getattr(user, "gender", None) in _VALID_GENDERS:
         score += 4
     grade = getattr(user, "grade", None)
-    if isinstance(grade, int) and not isinstance(grade, bool) and 1 <= grade <= 5:
+    if isinstance(grade, int) and not isinstance(grade, bool) and grade == GRADE_2026:
         score += 4
     if _text(getattr(user, "college", "")):
         score += 4
@@ -177,7 +178,11 @@ def missing_profile_parts(
         for field in _BASIC_FIELDS:
             value = getattr(user, field, None)
             if field == "grade":
-                if not (isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 5):
+                if not (
+                    isinstance(value, int)
+                    and not isinstance(value, bool)
+                    and value == GRADE_2026
+                ):
                     missing.append(field)
             elif field == "gender":
                 if value not in _VALID_GENDERS:

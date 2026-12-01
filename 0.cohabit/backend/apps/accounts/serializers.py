@@ -27,7 +27,17 @@ class UserSummarySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("uid", "nickname", "avatar_key", "gender", "college", "major", "grade")
+        fields = (
+            "uid",
+            "nickname",
+            "avatar_key",
+            "gender",
+            "college",
+            "college_code",
+            "major",
+            "major_code",
+            "grade",
+        )
         read_only_fields = fields
 
     def get_avatar_key(self, obj: User) -> str:
@@ -93,11 +103,8 @@ class RegisterSerializer(serializers.Serializer):
     )
     nickname = serializers.CharField(min_length=1, max_length=20)
     gender = serializers.ChoiceField(choices=User.Gender.choices)
-    grade = serializers.IntegerField(min_value=1, max_value=5)
-    college = serializers.CharField(min_length=1, max_length=50)
-    major = serializers.CharField(
-        max_length=50, required=False, allow_blank=True, default=""
-    )
+    college_code = serializers.CharField(min_length=1, max_length=8, trim_whitespace=True)
+    major_code = serializers.CharField(min_length=1, max_length=8, trim_whitespace=True)
     invite_code = serializers.CharField(
         min_length=8, max_length=12, required=False, allow_blank=True, trim_whitespace=True
     )
@@ -111,14 +118,17 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("昵称不能为空")
         return nickname
 
-    def validate_college(self, value: str) -> str:
-        college = value.strip()
-        if not college:
-            raise serializers.ValidationError("学院不能为空")
-        return college
+    def validate_college_code(self, value: str) -> str:
+        code = value.strip()
+        if not code:
+            raise serializers.ValidationError("学院代码不能为空")
+        return code
 
-    def validate_major(self, value: str) -> str:
-        return value.strip()
+    def validate_major_code(self, value: str) -> str:
+        code = value.strip()
+        if not code:
+            raise serializers.ValidationError("专业代码不能为空")
+        return code
 
     def validate_invite_code(self, value: str) -> str:
         return value.strip().upper()
@@ -143,17 +153,10 @@ class LoginSerializer(serializers.Serializer):
 
 
 class MeUpdateSerializer(serializers.Serializer):
-    """PUT /api/me：只允许修改基础资料的可写字段（docs/04 §4.1）。"""
+    """PUT /api/me：只允修改昵称；年级/院系/专业注册后不可变（改造 v3 §6）。"""
 
     nickname = serializers.CharField(
         min_length=1, max_length=20, required=False, trim_whitespace=True
-    )
-    grade = serializers.IntegerField(min_value=1, max_value=5, required=False)
-    college = serializers.CharField(
-        min_length=1, max_length=50, required=False, trim_whitespace=True
-    )
-    major = serializers.CharField(
-        min_length=1, max_length=50, required=False, trim_whitespace=True
     )
 
     def validate_nickname(self, value: str) -> str:
@@ -161,16 +164,4 @@ class MeUpdateSerializer(serializers.Serializer):
         if not nickname:
             raise serializers.ValidationError("昵称不能为空")
         return nickname
-
-    def validate_college(self, value: str) -> str:
-        college = value.strip()
-        if not college:
-            raise serializers.ValidationError("学院不能为空")
-        return college
-
-    def validate_major(self, value: str) -> str:
-        major = value.strip()
-        if not major:
-            raise serializers.ValidationError("专业不能为空")
-        return major
 

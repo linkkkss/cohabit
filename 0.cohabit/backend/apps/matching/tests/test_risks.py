@@ -1,4 +1,4 @@
-﻿"""候选人风险摘要（apps.matching.risks + MatchScore.risks）。"""
+"""候选人风险摘要（apps.matching.risks + MatchScore.risks）。"""
 
 from __future__ import annotations
 
@@ -90,9 +90,11 @@ def make_user(*, uid: str, email: str, nickname: str) -> User:
         password=None,
         nickname=nickname,
         gender="MALE",
-        grade=2,
+        grade=2026,
         college="计算机学院",
+        college_code="09",
         major="软件工程",
+        major_code="711",
     )
 
 

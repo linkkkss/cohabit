@@ -17,6 +17,14 @@ class TimeWindow(BaseModel):
         max_length=50,
         help_text="一个学院一条；无记录表示未开窗",
     )
+    college_code = models.CharField(
+        "学院代码",
+        max_length=8,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="catalog_college.code；后台按目录选择时自动写入",
+    )
     start_at = models.DateTimeField("开始时间")
     end_at = models.DateTimeField("结束时间")
     note = models.CharField("备注", max_length=100, blank=True, default="")

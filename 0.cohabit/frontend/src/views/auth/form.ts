@@ -9,6 +9,8 @@ export const FIELD_LABELS: Record<string, string> = {
   grade: '年级',
   college: '学院',
   major: '专业',
+  college_code: '学院',
+  major_code: '专业',
   invite_code: '邀请码',
 }
 

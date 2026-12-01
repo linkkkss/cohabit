@@ -30,9 +30,11 @@ def _admin() -> User:
         password=PASSWORD,
         nickname="管理员",
         gender="MALE",
-        grade=2,
+        grade=2026,
         college="计算机学院",
+        college_code="09",
         major="软件工程",
+        major_code="711",
     )
 
 

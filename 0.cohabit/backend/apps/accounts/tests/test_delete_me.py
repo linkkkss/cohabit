@@ -29,9 +29,11 @@ def make_user(email: str, *, nickname: str = "小满", **extra) -> User:
         "uid": f"{next(_UID):010d}",
         "nickname": nickname,
         "gender": User.Gender.FEMALE,
-        "grade": 2,
+        "grade": 2026,
         "college": "计算机学院",
+        "college_code": "09",
         "major": "软件工程",
+        "major_code": "711",
     }
     values.update(extra)
     return User.objects.create_user(email=email, password=PASSWORD, **values)
@@ -52,6 +54,9 @@ def make_room(owner: User, members: list[User], *, code: str = "123456789", stat
         member_count=1 + len(members),
         gender=owner.gender,
         college=owner.college,
+        college_code=owner.college_code,
+        major=owner.major,
+        major_code=owner.major_code,
         status=status,
     )
     RoomMember.objects.create(

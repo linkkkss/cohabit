@@ -20,6 +20,25 @@ PASSWORD = "Xk9#mQ2!zR7"
 _uid_counter = itertools.count(1_100_000_001, 2)
 _code_counter = itertools.count()
 
+COLLEGE_CODES = {
+    "计算机学院": "09",
+    "建筑学院": "01",
+    "外国语学院": "17",
+    "化学化工学院": "19",
+}
+MAJOR_CODES = {
+    "软件工程": "711",
+    "计算机科学": "090",
+}
+
+
+def college_code_for(college: str) -> str:
+    return COLLEGE_CODES.get(college, "09")
+
+
+def major_code_for(major: str) -> str:
+    return MAJOR_CODES.get(major, "090")
+
 
 def next_uid() -> str:
     return str(next(_uid_counter))
@@ -33,7 +52,9 @@ def make_user(
     gender: str = "MALE",
     college: str = "计算机学院",
     major: str = "软件工程",
-    grade: int = 2,
+    college_code: str | None = None,
+    major_code: str | None = None,
+    grade: int = 2026,
     status: str = User.Status.ACTIVE,
 ) -> User:
     """创建测试用户；未指定 uid/email 时自动生成唯一值。"""
@@ -47,7 +68,9 @@ def make_user(
         gender=gender,
         grade=grade,
         college=college,
+        college_code=college_code or college_code_for(college),
         major=major,
+        major_code=major_code or major_code_for(major),
     )
     if status != User.Status.ACTIVE:
         User.objects.filter(pk=user.pk).update(status=status)
@@ -129,7 +152,11 @@ def open_window(
     now = timezone.now()
     window, _ = TimeWindow.objects.update_or_create(
         college=college,
-        defaults={"start_at": now + starts_in, "end_at": now + ends_in},
+        defaults={
+            "college_code": college_code_for(college),
+            "start_at": now + starts_in,
+            "end_at": now + ends_in,
+        },
     )
     return window
 
@@ -158,7 +185,9 @@ def make_room(
         member_count=member_count if member_count is not None else len(rows),
         gender=gender or owner.gender,
         college=college or owner.college,
+        college_code=college_code_for(college or owner.college),
         major=owner.major,
+        major_code=major_code_for(owner.major),
         tags=[],
         status=status,
     )

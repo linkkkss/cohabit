@@ -150,8 +150,10 @@ function normalizeUser(value: unknown): UserSummary | null {
     avatar_key: asString(value.avatar_key, 'avatar-01'),
     gender: normalizeGender(value.gender) ?? 'MALE',
     college: asString(value.college),
+    college_code: asString(value.college_code),
     major: asString(value.major),
-    grade: asInt(value.grade, 1),
+    major_code: asString(value.major_code),
+    grade: asInt(value.grade, 2026),
   }
 }
 

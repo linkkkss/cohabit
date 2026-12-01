@@ -17,9 +17,11 @@ def make_user(**overrides):
         "uid": "0000000001",
         "nickname": "小明",
         "gender": "MALE",
-        "grade": 2,
+        "grade": 2026,
         "college": "计算机学院",
+        "college_code": "09",
         "major": "软件工程",
+        "major_code": "711",
     }
     values.update(overrides)
     return SimpleNamespace(**values)

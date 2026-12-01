@@ -63,7 +63,7 @@ def _can_apply(room: Any, viewer: Any) -> bool:
         return False
     if getattr(viewer, "gender", None) != room.gender:
         return False
-    if getattr(viewer, "college", None) != room.college:
+    if getattr(viewer, "college_code", None) != room.college_code:
         return False
     memberships = RoomMember.objects.filter(user=viewer, status=RoomMember.Status.ACTIVE)
     if memberships.filter(room=room).exists():
@@ -123,7 +123,9 @@ def room_summary(user: Any) -> dict[str, Any] | None:
         "status": room.status,
         "gender": room.gender,
         "college": room.college,
+        "college_code": room.college_code,
         "major": room.major,
+        "major_code": room.major_code,
         "tags": list(room.tags or []),
         "owner": _user_summary(room.owner),
         "member_preview": [_user_summary(member.user) for member in members],

@@ -18,6 +18,25 @@ PASSWORD = "Xk9#mQ2!zR7"
 
 _code_counter = itertools.count()
 
+COLLEGE_CODES = {
+    "计算机学院": "09",
+    "建筑学院": "01",
+    "外国语学院": "17",
+    "化学化工学院": "19",
+}
+MAJOR_CODES = {
+    "软件工程": "711",
+    "计算机科学": "090",
+}
+
+
+def college_code_for(college: str) -> str:
+    return COLLEGE_CODES.get(college, "09")
+
+
+def major_code_for(major: str) -> str:
+    return MAJOR_CODES.get(major, "090")
+
 
 def make_user(
     *,
@@ -27,7 +46,9 @@ def make_user(
     gender: str = "MALE",
     college: str = "计算机学院",
     major: str = "软件工程",
-    grade: int = 2,
+    college_code: str | None = None,
+    major_code: str | None = None,
+    grade: int = 2026,
 ) -> User:
     """创建测试用户（10 位 uid + 唯一 email）。"""
     return User.objects.create_user(
@@ -38,7 +59,9 @@ def make_user(
         gender=gender,
         grade=grade,
         college=college,
+        college_code=college_code or college_code_for(college),
         major=major,
+        major_code=major_code or major_code_for(major),
     )
 
 
@@ -58,7 +81,11 @@ def open_window(
     now = timezone.now()
     window, _ = TimeWindow.objects.update_or_create(
         college=college,
-        defaults={"start_at": now + starts_in, "end_at": now + ends_in},
+        defaults={
+            "college_code": college_code_for(college),
+            "start_at": now + starts_in,
+            "end_at": now + ends_in,
+        },
     )
     return window
 
@@ -78,8 +105,10 @@ def make_room(
     title: str | None = None,
     tags: list[str] | None = None,
     college: str | None = None,
+    college_code: str | None = None,
     gender: str | None = None,
     major: str | None = None,
+    major_code: str | None = None,
     member_count: int | None = None,
 ) -> Room:
     """建一间寝室：owner 为 OWNER，``members`` 依次为 MEMBER/ACTIVE。"""
@@ -92,7 +121,9 @@ def make_room(
         member_count=member_count if member_count is not None else len(rows),
         gender=gender or owner.gender,
         college=college or owner.college,
+        college_code=college_code or college_code_for(college or owner.college),
         major=major if major is not None else owner.major,
+        major_code=major_code or major_code_for(major if major is not None else owner.major),
         tags=tags or [],
         status=status,
     )

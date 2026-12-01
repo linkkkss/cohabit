@@ -59,7 +59,22 @@ class Room(BaseModel):
         db_index=True,
     )
     college = models.CharField("学院快照", max_length=50, db_index=True)
+    college_code = models.CharField(
+        "学院代码快照",
+        max_length=8,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="取自房主的 college_code，用于广场硬过滤",
+    )
     major = models.CharField("专业", max_length=50, blank=True, default="")
+    major_code = models.CharField(
+        "专业代码快照",
+        max_length=8,
+        blank=True,
+        default="",
+        db_index=True,
+    )
     tags = models.JSONField("标签", default=list, blank=True)
     status = models.CharField(
         "状态",
@@ -76,7 +91,7 @@ class Room(BaseModel):
         verbose_name_plural = "寝室"
         indexes = [
             models.Index(
-                fields=["status", "college", "gender"],
+                fields=["status", "college_code", "gender"],
                 name="idx_room_square",
             ),
         ]

@@ -47,7 +47,7 @@ def is_candidate(
         return False
     if getattr(candidate, "is_active", True) is not True:
         return False
-    if getattr(candidate, "college", None) != getattr(seeker, "college", None):
+    if getattr(candidate, "college_code", None) != getattr(seeker, "college_code", None):
         return False
     if getattr(candidate, "gender", None) != getattr(seeker, "gender", None):
         return False
@@ -67,7 +67,7 @@ def candidate_queryset(seeker: Any) -> QuerySet[User]:
             status=User.Status.ACTIVE,
             role=User.Role.STUDENT,
             is_active=True,
-            college=seeker.college,
+            college_code=seeker.college_code,
             gender=seeker.gender,
         )
         .exclude(pk=seeker.pk)

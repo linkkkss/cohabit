@@ -133,6 +133,8 @@ def test_room_admin_registers_actions_filters_and_export():
     assert {"force_dissolve_rooms", "export_rooms_csv"} <= set(model_admin.actions)
     assert ("created_at", django_admin.DateFieldListFilter) in model_admin.list_filter
     assert "status" in model_admin.list_filter
+    assert "college_code" in model_admin.list_display
+    assert {"college_code", "major_code"} <= set(model_admin.search_fields)
     staff = make_staff(uid="0000000908", email="ops908@cohabit.local")
     assert model_admin.has_add_permission(make_admin_request(staff)) is True
     assert MUST_DISSOLVE_BEFORE_DELETE == "MUST_DISSOLVE_BEFORE_DELETE"

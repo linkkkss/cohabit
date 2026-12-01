@@ -87,7 +87,9 @@ def room_summary(
         "status": room.status,
         "gender": room.gender,
         "college": room.college,
+        "college_code": room.college_code,
         "major": room.major,
+        "major_code": room.major_code,
         "tags": list(room.tags or []),
         "owner": user_summary(owner),
         "member_preview": [
@@ -116,7 +118,7 @@ def _can_apply(
         return False
     if getattr(viewer, "gender", None) != room.gender:
         return False
-    if getattr(viewer, "college", None) != room.college:
+    if getattr(viewer, "college_code", None) != room.college_code:
         return False
     if membership is not None and membership.status == RoomMember.Status.ACTIVE:
         return False

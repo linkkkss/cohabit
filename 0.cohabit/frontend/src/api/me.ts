@@ -1,38 +1,26 @@
 /**
  * 当前账号写操作（docs/04 §4.1、docs/05 §7）。
  *
- * - `PUT /me` 只允许改 nickname/grade/college/major；gender/email 只读；
+ * - `PUT /me` 只允许改 nickname；性别/邮箱/学院/专业/年级均只读（改造 v3 §6.2）；
  * - `DELETE /me` 是逻辑注销：后端会关闭在途请求、退出/解散寝室、清理联系方式并吊销会话；
  * - 前端不在本地推断结果，成功后统一用 `auth.fetchMe()` 重新拉取。
  */
 import { api, apiErrorBody } from '@/api/client'
 
-/** docs/04 §4.1：可写字段只有这四个；`gender`/`email` 由后端拒绝。 */
+/** 改造 v3：可写字段只有昵称；grade/college/major 在注册时确定，后端拒绝修改。 */
 export interface MeUpdatePatch {
   nickname?: string
-  grade?: number
-  college?: string
-  major?: string
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** PUT /api/me：只提交用户真正改过的字段，避免把只读字段带上去。 */
+/** PUT /api/me：只提交昵称；学院/专业/年级只读，不随请求发送。 */
 export async function updateMe(patch: MeUpdatePatch): Promise<void> {
   const payload: MeUpdatePatch = {}
   if (patch.nickname !== undefined) {
     payload.nickname = patch.nickname
-  }
-  if (patch.grade !== undefined) {
-    payload.grade = patch.grade
-  }
-  if (patch.college !== undefined) {
-    payload.college = patch.college
-  }
-  if (patch.major !== undefined) {
-    payload.major = patch.major
   }
   await api.put('/me', payload)
 }

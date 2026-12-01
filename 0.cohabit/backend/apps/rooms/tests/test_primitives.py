@@ -107,6 +107,9 @@ def test_create_room_for_pair_builds_recruiting_room(owner, peer):
     assert room.title == "小满的寝室"
     assert room.gender == owner.gender
     assert room.college == owner.college
+    assert room.college_code == owner.college_code
+    assert room.major == owner.major
+    assert room.major_code == owner.major_code
     assert room.tags == []
     assert list(
         room.members.order_by("user_id").values_list("user_id", "role", "status")
@@ -211,6 +214,45 @@ def test_create_room_for_pair_rejects_initiator_already_in_room(owner, peer):
 
     with pytest.raises(AlreadyInRoom):
         services.create_room_for_pair(owner, peer, 4)
+
+
+def test_create_room_for_pair_requires_initiator_college_code(owner, peer):
+    type(owner).objects.filter(pk=owner.pk).update(college_code="")
+    owner.refresh_from_db()
+
+    with pytest.raises(Exception) as excinfo:
+        services.create_room_for_pair(owner, peer, 4)
+
+    assert getattr(excinfo.value, "error_code", "") == "FORBIDDEN"
+    assert not Room.objects.exists()
+
+
+def test_create_room_for_pair_compares_college_code_not_name(owner):
+    other = make_user(
+        uid="1000000011",
+        email="other-code@example.com",
+        college="另一个学院",
+        college_code="09",
+    )
+
+    room = services.create_room_for_pair(owner, other, 4)
+
+    assert room.college == owner.college
+    assert room.college_code == "09"
+
+
+def test_create_room_for_pair_rejects_different_college_code(owner):
+    other = make_user(
+        uid="1000000012",
+        email="different-code@example.com",
+        college=owner.college,
+        college_code="17",
+    )
+
+    with pytest.raises(Exception) as excinfo:
+        services.create_room_for_pair(owner, other, 4)
+
+    assert getattr(excinfo.value, "error_code", "") == "FORBIDDEN"
 
 
 def test_create_room_for_pair_rejects_target_already_in_room(owner, peer, third):

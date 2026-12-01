@@ -15,6 +15,7 @@ def make_user(pk: int = 2, **overrides):
         "pk": pk,
         "uid": f"000000000{pk}",
         "college": "计算机学院",
+        "college_code": "09",
         "gender": "MALE",
         "status": User.Status.ACTIVE,
         "role": User.Role.STUDENT,
@@ -48,7 +49,7 @@ def test_candidate_rejects_wrong_college_or_gender():
     profile = SimpleNamespace(completeness=100)
     assert not is_candidate(
         seeker,
-        make_user(college="外国语学院"),
+        make_user(college="外国语学院", college_code="17"),
         candidate_profile=profile,
     )
     assert not is_candidate(

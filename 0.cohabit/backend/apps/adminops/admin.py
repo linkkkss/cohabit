@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -21,6 +22,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import escape, format_html
 
+from apps.catalog.models import College
 from apps.core.audit import write_audit
 from apps.notifications.services import notify
 
@@ -98,10 +100,44 @@ def _report_contact_users(report: Report):
     return []
 
 
+class TimeWindowAdminForm(forms.ModelForm):
+    """后台按目录选择学院，同时写名称快照与代码。"""
+
+    college_code = forms.ChoiceField(label="学院")
+
+    class Meta:
+        model = TimeWindow
+        fields = ("college_code", "start_at", "end_at", "note")
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        colleges = College.objects.filter(is_active=True).order_by("sort_order", "code")
+        choices = [(college.code, f"{college.name}（{college.code}）") for college in colleges]
+        self.fields["college_code"].choices = choices
+        if self.instance.pk and self.instance.college_code:
+            self.initial["college_code"] = self.instance.college_code
+
+    def save(self, commit: bool = True) -> TimeWindow:
+        window = super().save(commit=False)
+        college = College.objects.filter(
+            code=self.cleaned_data["college_code"],
+            is_active=True,
+        ).first()
+        if college is None:
+            raise forms.ValidationError("请选择有效的学院。")
+        window.college = college.name
+        window.college_code = college.code
+        if commit:
+            window.save()
+            self.save_m2m()
+        return window
+
+
 @admin.register(TimeWindow)
 class TimeWindowAdmin(admin.ModelAdmin):
-    list_display = ("college", "start_at", "end_at", "note", "updated_at")
-    search_fields = ("college", "note")
+    form = TimeWindowAdminForm
+    list_display = ("college", "college_code", "start_at", "end_at", "note", "updated_at")
+    search_fields = ("college", "college_code", "note")
     readonly_fields = ("created_at", "updated_at")
     date_hierarchy = "start_at"
 

@@ -23,9 +23,11 @@ def make_user(email: str, *, nickname: str = "小满", **extra) -> User:
         "uid": f"{next(_UID):010d}",
         "nickname": nickname,
         "gender": User.Gender.FEMALE,
-        "grade": 2,
+        "grade": 2026,
         "college": "计算机学院",
+        "college_code": "09",
         "major": "软件工程",
+        "major_code": "711",
     }
     values.update(extra)
     return User.objects.create_user(email=email, password=PASSWORD, **values)
@@ -70,6 +72,20 @@ def test_user_export_excludes_email_password_and_contact():
     assert AuditLog.objects.filter(
         action="AUDIT_EXPORTED", actor_id=admin.pk, request_id="export-test"
     ).exists()
+
+
+def test_user_admin_exposes_catalog_codes():
+    model_admin = UserAdmin(User, django_admin.site)
+
+    assert "college_code" in model_admin.list_display
+    assert "college_code" in model_admin.list_filter
+    assert {"college_code", "major_code"} <= set(model_admin.search_fields)
+    fields = {
+        field
+        for _, options in model_admin.fieldsets
+        for field in options["fields"]
+    }
+    assert {"college_code", "major_code"} <= fields
 
 
 def test_user_admin_registers_disable_and_export_actions():

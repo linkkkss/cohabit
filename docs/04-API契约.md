@@ -1,18 +1,19 @@
-﻿# Cohabit API 契约（v1）
+# Cohabit API 契约（v1）
 
-> 状态：**已批准 / 冻结（2026-11-15；M1 按此实现）**
+> 状态：**已批准 / 冻结（2026-11-15；M1 按此实现）**；2026-11-30 按《院系/专业目录与 2026 级改造》v3 同步 2026 级目录契约。
 > 适用：Vue 3 SPA ↔ Django 5 + DRF；前端类型、service 层、OpenAPI、测试用例共用本契约。
 > 权威顺序：`02-组寝状态机.md`（状态/并发/权限） > `03-数据字典与问卷.md`（字段/枚举/算法） > 本文（HTTP 面） > `开发手册(v2).md` §7（概览）。
 > 与手册冲突时以本文 §11 的差异登记为准；未登记的冲突视为文档缺陷，先改文档再写代码。
 > 配套文件：`docs/openapi.yaml`（机器可读契约）、`docs/ER-v2.md`（数据模型）。
 > 实现澄清（2026-11-15，Lead 裁决，已记入 §12）：匹配目标画像 <100 用 `409 TARGET_PROFILE_INCOMPLETE`；跨院/跨性别/目标不存在统一 `404 PROFILE_NOT_FOUND`。不改已批准的主干契约。
+> 2026 级目录改造（2026-11-30，已记入 §11/§12）：新增公开 `GET /api/catalog`；注册只提交 `college_code`/`major_code`，`grade` 由服务端固定 `2026`；`PUT /api/me` 仅 `nickname` 可写；匹配/寝室广场专业筛选参数为 `major_code`。旧 grade 1–5、自由文本学院/专业与旧 `major` 参数不再存在。
 
 ## 0. 范围与非目标
 
 **范围**
 
-- 学生端全部 API：认证、我的资料/画像/联系方式、问卷配置、用户与匹配、寝室（广场/详情/成员/转让）、组寝请求、通知、举报/拉黑、健康检查。
-- 管理端不提供学生 API；除 `GET /api/admin/stats` 外，管理动作走 Django Admin（Session + CSRF），不在本文展开。
+- 学生端全部 API：认证、公开院系/专业目录、我的资料/画像/联系方式、问卷配置、用户与匹配、寝室（广场/详情/成员/转让）、组寝请求、通知、举报/拉黑、健康检查。
+- 管理端不提供学生 API；除 `GET /api/admin/stats` 外，管理动作走 Django Admin（Session + CSRF），含院系/专业目录（College/Major）维护，不在本文展开。
 - 请求/响应字段、状态前置条件、错误码、HTTP 状态、分页、限频、隐私边界。
 
 **非目标**
@@ -59,6 +60,7 @@
 | --- | --- | --- |
 | `uid` | 10 位数字字符串，保留前导零（`0834215769`） | 用户对外标识、搜索、匹配、请求目标 |
 | `code` | 9 位数字字符串（`482913756`） | 寝室对外编号、分享页、详情 |
+| `college_code` / `major_code` | 字符串目录代码（`09` / `711`） | 学院/专业目录对齐；注册与筛选只认 code，响应同时带名称快照 |
 | `id` | 内部自增整数 | 请求、转让、通知、举报；只在本人可见资源中使用 |
 | `type` | `INVITE` / `APPLY` | 组寝请求类型 |
 | `status` | 见 02/03 枚举 | 字符串枚举，不接受小写 |
@@ -67,6 +69,8 @@
 
 - 对外分享/详情寝室用 `code`；房主管理动作（锁定/解散/转让/移除）用内部 `id`，前端先从 `GET /api/rooms/mine` 或详情取得。
 - 用户标识统一 `uid`；不要用 email 作为对外标识。
+- 学院/专业以目录 `college_code`/`major_code` 为准；`college`/`major` 是注册/建寝时的名称快照，只用于展示与历史一致性，不作为筛选或关联键。
+- 选择器展示 `code-name`（如 `09-计算机科学与工程学院`）；学生端卡片只展示名称，不展示 code。
 - 非参与者访问请求统一 404 `CONNECTION_NOT_FOUND`，不暴露存在性。
 
 ### 1.4 分页、筛选、排序
@@ -137,7 +141,7 @@
 
 ### 1.8 时间窗
 
-- 时间窗按学院配置；无记录 = 关闭。
+- 时间窗按学院配置（`TimeWindow.college` 存名称快照、`college_code` 存目录代码；后台按启用学院下拉选择）；无记录 = 关闭。
 - **只约束组寝写操作**：创建请求、accept、decline、cancel、confirm、锁定/解锁、退出/移除、解散、转让。
 - 注册/登录、资料/问卷编辑、举报、拉黑、通知已读**不受**窗口影响。
 - Admin 运维动作不受窗口限制，但必须审计。
@@ -194,10 +198,10 @@
 | 项 | 内容 |
 | --- | --- |
 | 认证 | 无 |
-| 请求 | `email, code, password, nickname, gender, grade, college, major, invite_code?` |
-| 成功 | 201 `{user, access, expires_in:1800}` + refresh Cookie |
-| 错误 | 400 `VALIDATION_ERROR`、`CODE_INVALID`、`CODE_EXPIRED`、`INVITE_INVALID`；403 `INVITE_REQUIRED`；409 `EMAIL_TAKEN`；429 `RATE_LIMITED` |
-| 副作用 | 创建 User + 空 Profile + ContactInfo；写审计 `USER_REGISTERED`（可选） |
+| 请求 | `email, code, password, nickname, gender, college_code, major_code, invite_code?` |
+| 成功 | 201 `{user, access, expires_in:1800}` + refresh Cookie；`user.grade` 固定 `2026` |
+| 错误 | 400 `VALIDATION_ERROR`（目录字段见下）、`CODE_INVALID`、`CODE_EXPIRED`、`INVITE_INVALID`；403 `INVITE_REQUIRED`；409 `EMAIL_TAKEN`；429 `RATE_LIMITED` |
+| 副作用 | 按目录解析学院/专业并写入名称快照 + code；创建 User + 空 Profile + ContactInfo；写审计 `USER_REGISTERED`（可选） |
 
 字段：
 
@@ -208,10 +212,16 @@
 | `password` | string | 是 | 8–64；Django 校验器；不返回 |
 | `nickname` | string | 是 | 1–20 字；去首尾空白；不做唯一 |
 | `gender` | enum | 是 | `MALE` / `FEMALE`；注册后学生不可改 |
-| `grade` | int | 是 | 1–5 |
-| `college` | string | 是 | 1–50 字；用于匹配/广场/时间窗 |
-| `major` | string | 否 | ≤50 字；空字符串 |
+| `college_code` | string(1–8) | 是 | 目录中启用学院的 code（如 `09`） |
+| `major_code` | string(1–8) | 是 | 目录中启用专业的 code（如 `711`）；必须属于所选学院 |
 | `invite_code` | string | 条件 | `INVITE_REQUIRED=true` 时必填；8–12 位 |
+
+- **注册不再接收 `grade`/`college`/`major` 名称**：年级由服务端固定 `2026`（入学年份），学院/专业名称由服务端从目录解析后落库；请求体只按上表字段读取。
+- 目录校验失败统一 `400 VALIDATION_ERROR`，字段级明细：
+  - `detail.fields.college_code = {code:"INVALID", message:"学院不存在或已停用。"}`；
+  - `detail.fields.major_code = {code:"INVALID", message:"专业不存在或已停用。"}`；
+  - `detail.fields.major_code = {code:"MAJOR_COLLEGE_MISMATCH", message:"该专业不属于所选学院。"}`。
+- 注册后学院/专业/年级不可由学生修改；Django Admin 编辑页也只读展示这三项（新增页可指定），确需纠错由运维用 shell/数据修复处理。
 
 ### 2.3 `POST /api/auth/login`
 
@@ -231,6 +241,38 @@
 
 认证：Cookie 或 access；成功 204；清 Cookie + refresh 黑名单；重复调用 204。
 
+### 2.6 `GET /api/catalog`
+
+公开院系/专业目录，供注册页、设置页、匹配页与寝室广场的选择器使用。
+
+| 项 | 内容 |
+| --- | --- |
+| 认证 | 无 |
+| 成功 | 200 `{version, colleges:[{code,name,label,majors:[{code,name,label,college_code}]}]}` |
+| 缓存 | `Cache-Control: public, max-age=3600` |
+| 数据范围 | 仅 `is_active=true` 的学院/专业；按 `sort_order, code` 排序；当前 31 学院 / 138 专业 |
+
+```json
+{
+  "version": "2026.1",
+  "colleges": [
+    {
+      "code": "09",
+      "name": "计算机科学与工程学院",
+      "label": "09-计算机科学与工程学院",
+      "majors": [
+        {"code": "090", "name": "计算机科学与技术", "label": "090-计算机科学与技术", "college_code": "09"}
+      ]
+    }
+  ]
+}
+```
+
+- `version` 为目录版本（当前 `2026.1`），随培养方案目录发布递增。
+- `label` 由服务端派生为 `code-name`；前端一次拉全量后本地子串检索，不分页。
+- 目录加载失败时前端显示重试，禁止回退为自由文本输入。
+- 目录维护走 Django Admin（College/Major）：停用用 `is_active`，不物理删除；`code` 是快照与导入的对齐键，编辑时只读。
+
 ## 3. 资源 Schema
 
 > 只列 HTTP 面字段；数据库细节见 03。所有 `avatar_key` ∈ 6 个默认头像（`avatar-01`…`avatar-06`）。
@@ -243,9 +285,13 @@
 | `nickname` | string | 昵称 |
 | `avatar_key` | string | 默认头像 key |
 | `gender` | enum | `MALE/FEMALE`（同性别场景可省略） |
-| `college` | string | 学院 |
-| `major` | string | 可空，默认 `""` |
-| `grade` | int | 1–5 |
+| `college` | string | 学院名称快照 |
+| `college_code` | string | 学院目录代码（如 `09`）；历史/后台数据可能为 `""` |
+| `major` | string | 专业名称快照；可空，默认 `""` |
+| `major_code` | string | 专业目录代码（如 `711`）；历史/后台数据可能为 `""` |
+| `grade` | int | 固定 `2026`（入学年份，2026 级） |
+
+> 学生端卡片只展示 `college`/`major` 名称；`college_code`/`major_code` 供筛选、跳转与后台核对，不直接作为展示文本。
 
 ### 3.2 `UserMe`
 
@@ -317,8 +363,10 @@
 | `member_count` | int | ACTIVE 成员数 |
 | `status` | enum | `RECRUITING/FULL/LOCKED/ARCHIVED/DISSOLVED` |
 | `gender` | enum | 快照 |
-| `college` | string | 快照 |
-| `major` | string | 可空 |
+| `college` | string | 学院名称快照（创建时取房主） |
+| `college_code` | string | 学院目录代码；广场按它硬过滤 |
+| `major` | string | 专业名称快照；可空 |
+| `major_code` | string | 专业目录代码；广场可选筛选 |
 | `tags` | string[] | ≤8 |
 | `owner` | `UserSummary` | 房主 |
 | `member_preview` | `UserSummary[]` | 最多 6 个；列表页用 |
@@ -405,7 +453,7 @@
 - `TimeWindowStatus`: `college,status,is_open,start_at,end_at,days_until_start,days_until_end,server_time`。
   - `status ∈ {OPEN,UPCOMING,CLOSED}`；`is_open = (status == "OPEN")`。
   - `now < start_at` → `UPCOMING`：`days_until_start` 有值、`days_until_end = null`；`start_at ≤ now < end_at` → `OPEN`：`days_until_start = 0`、`days_until_end` 有值；`now ≥ end_at` → `CLOSED`：两个 days 均为 `null`。
-  - 无记录、用户无学院或已结束 → `200 CLOSED`；无记录时 `start_at/end_at/days_*` 均为 `null`，`college` 为用户学院（无学院为空串）。
+  - 无记录、用户无学院或已结束 → `200 CLOSED`；无记录时 `start_at/end_at/days_*` 均为 `null`，`college` 为用户学院名称快照（无学院为空串）；内部 `TimeWindow.college_code` 用于按目录配置，响应不返回。
   - 时间字段按服务器本地时区（`TIME_ZONE`，默认 `Asia/Shanghai`）输出带偏移量的 ISO 8601（如 `2026-11-17T00:00:00+08:00`）；这是 §1.1 UTC 约定的显式例外，便于前端直接展示倒计时与横幅。
   - `days_until_*` 为剩余时间向上取整到天：整 7 天 → 7，多 1 秒 → 8。
 
@@ -420,7 +468,7 @@
 | 方法/路径 | 权限 | 说明 |
 | --- | --- | --- |
 | `GET /api/me` | 本人 | 用户 + 完整度 + 寝室摘要 + 未读数 |
-| `PUT /api/me` | 本人 | 改昵称/年级/学院/专业；**性别不可改** |
+| `PUT /api/me` | 本人 | **仅改昵称**；性别/年级/学院/专业（含 code）不可改 |
 | `DELETE /api/me` | 本人 | 逻辑删除；禁用级联（房主强制解散、成员退出、关闭在途请求），成功 204 |
 | `GET /api/me/profile` | 本人 | 完整画像（含 dims/completeness） |
 | `PUT /api/me/profile` | 本人 | 全量替换问卷字段；服务端重算 dims/completeness |
@@ -437,9 +485,11 @@
   "nickname": "小满",
   "avatar_key": "avatar-01",
   "gender": "FEMALE",
-  "college": "计算机学院",
+  "college": "计算机科学与工程学院",
+  "college_code": "09",
   "major": "软件工程",
-  "grade": 2,
+  "major_code": "711",
+  "grade": 2026,
   "role": "STUDENT",
   "status": "ACTIVE",
   "profile_completeness": 100,
@@ -452,12 +502,12 @@
 **PUT /api/me 请求**
 
 ```json
-{"nickname":"小满","grade":2,"college":"计算机学院","major":"软件工程"}
+{"nickname":"小满"}
 ```
 
-- 只更新提供的字段；`gender` 出现即 403 `GENDER_IMMUTABLE`。
-- 修改学院/年级不自动改历史寝室快照；后续组寝写操作按新值校验。
-- 有 ACTIVE 寝室或 open 请求时改学院：v1 允许保存，但后续请求可能 `WRONG_COLLEGE`；前端提示风险。**实现不额外加锁**（与 02 X-49 一致）。
+- 唯一可写字段是 `nickname`；`gender` 出现即 403 `GENDER_IMMUTABLE`。
+- `email`/`uid`/`role`/`status`/`grade`/`college`/`college_code`/`major`/`major_code` 出现即 400 `VALIDATION_ERROR`，`detail.fields.{field}.code = "FIELD_IMMUTABLE"`；未定义字段 `code = "UNKNOWN_FIELD"`。
+- 学院/专业/年级注册后不可变，因此不存在“改学院导致 `WRONG_COLLEGE`”的资料编辑场景；历史寝室快照也不受资料编辑影响。
 
 **DELETE /api/me**
 
@@ -491,7 +541,7 @@
 | 方法/路径 | 权限 | 说明 |
 | --- | --- | --- |
 | `GET /api/users/:uid` | 同院同性别；未被拉黑 | 公开画像摘要；越权 404 |
-| `GET /api/match` | 同院同性别；画像 100 | 候选列表 + 分数；`major/tags/min_score/page/page_size` |
+| `GET /api/match` | 同院同性别；画像 100 | 候选列表 + 分数；`major_code/tags/min_score/page/page_size` |
 | `GET /api/match/:uid` | 同上 | 单人详情 + 分数 |
 | `POST /api/match/:uid/score` | 同上 | 只计算，不落库；用于“测试”按钮；限频 60/h |
 
@@ -500,7 +550,7 @@
 ```json
 {
   "uid":"0519283746","nickname":"阿迟","avatar_key":"avatar-03","gender":"MALE",
-  "college":"计算机学院","major":"计算机科学与技术","grade":2,
+  "college":"计算机科学与工程学院","college_code":"09","major":"计算机科学与技术","major_code":"090","grade":2026,
   "tags":["早睡","自习搭子","猫派"],
   "headline":"周末我更愿意在图书馆待一天，晚上回来打两把游戏。",
   "prompts":{"weekend":"..."},
@@ -515,13 +565,14 @@
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| `major` | string | 模糊/精确？v1 精确匹配（前端下拉） |
+| `major_code` | string | 专业目录 code；可选，空 = 全部；必须属于本人学院 |
 | `tags` | string | 逗号分隔；候选至少含全部标签（AND） |
 | `min_score` | int | 0–100；按 `score` 过滤 |
 | `page/page_size` | int | 分页 |
 
 响应 `Paginated<MatchScore>`；排序 `score DESC → completeness DESC → updated_at DESC → uid ASC`。
 
+- `major_code` 只接受启用且属于当前用户学院的目录专业；非法/停用/跨院 → 400 `VALIDATION_ERROR`，`detail.fields.major_code.code = "INVALID"`。
 - 候选池 9 条硬过滤见 03 §8.2；已确认室友/在途请求对方默认排除。
 - 画像 <100 的当前用户 → 403 `PROFILE_INCOMPLETE`；目标画像 <100 不进入列表；单查/评分 → 409 `TARGET_PROFILE_INCOMPLETE`（`detail.completeness`）。
 - 被拉黑 → 403 `BLOCKED`；跨院/跨性别/目标不存在 → 404 `PROFILE_NOT_FOUND`（不泄露目标存在性）。
@@ -537,7 +588,7 @@
 
 | 方法/路径 | 权限 | 说明 |
 | --- | --- | --- |
-| `GET /api/rooms` | 同院同性别 | 广场：仅 `RECRUITING` 且有空位；`major/capacity/tags/page` |
+| `GET /api/rooms` | 同院同性别 | 广场：仅 `RECRUITING` 且有空位；`major_code/capacity/tags/page` |
 | `GET /api/rooms/mine` | 本人 | 我的寝室 + 待处理申请 + pending 转让；无房 `room:null` |
 | `GET /api/rooms/:code` | 同院同性别或本寝成员（含终态历史成员） | 详情；非本寝且学院/性别不符 404；终态历史成员只读 |
 | `PATCH /api/rooms/:id` | 房主 | 改 `title/tags`；`capacity` 出现即 409 `CAPACITY_IMMUTABLE` |
@@ -552,7 +603,10 @@
 | `POST /api/room-transfers/:id/cancel` | 房主 | 取消 |
 | `GET /api/public/rooms/:code` | 无 | 公开摘要；归档/解散 404 |
 
-**GET /api/rooms** query：`major?`、`capacity?`（2/4/6）、`tags?`（逗号分隔，AND）、`page/page_size`；响应 `Paginated<RoomSummary>`；仅 `RECRUITING` 且有 `member_count<capacity`；排除拉黑、跨院/跨性别。
+**GET /api/rooms** query：`major_code?`、`capacity?`（2/4/6）、`tags?`（逗号分隔，AND）、`page/page_size`；响应 `Paginated<RoomSummary>`；仅 `RECRUITING` 且有 `member_count<capacity`；按 `college_code` + 性别硬过滤（排除拉黑、跨院/跨性别）。
+
+- `major_code` 可选，空 = 本院系全部专业；非法/停用/跨院 → 400 `VALIDATION_ERROR`，`detail.fields.major_code.code = "INVALID"`。
+- 不同专业本身不禁止同寝；专业只是筛选条件，硬条件仍是同院系 + 同性别。
 
 **GET /api/rooms/mine** 响应：
 
@@ -760,7 +814,7 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 
 ```json
 {
-  "user": {"uid":"0834215769","nickname":"小满","avatar_key":"avatar-01","gender":"FEMALE","college":"计算机学院","major":"软件工程","grade":2,"role":"STUDENT","status":"ACTIVE"},
+  "user": {"uid":"0834215769","nickname":"小满","avatar_key":"avatar-01","gender":"FEMALE","college":"计算机科学与工程学院","college_code":"09","major":"软件工程","major_code":"711","grade":2026,"role":"STUDENT","status":"ACTIVE"},
   "access": "eyJ...",
   "expires_in": 1800
 }
@@ -794,7 +848,7 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 
 ```json
 {
-  "target": {"uid":"0519283746","nickname":"阿迟","avatar_key":"avatar-03","college":"计算机学院","major":"计算机科学与技术","grade":2,"tags":["早睡","自习搭子","猫派"],"completeness":100,"headline":"..."},
+  "target": {"uid":"0519283746","nickname":"阿迟","avatar_key":"avatar-03","college":"计算机科学与工程学院","college_code":"09","major":"计算机科学与技术","major_code":"090","grade":2026,"tags":["早睡","自习搭子","猫派"],"completeness":100,"headline":"..."},
   "score": 87,
   "base": 85.0,
   "tag_bonus": 4,
@@ -889,6 +943,14 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | 500 | `INTERNAL_ERROR` | 未预期异常；带 request_id |
 | 500 | `ROOM_CODE_GENERATION_FAILED` | 9 位码重试 5 次仍碰撞 |
 
+**字段级 `detail.fields` 明细（目录改造相关；顶层 code 仍为 `VALIDATION_ERROR`）**：
+
+| `detail.fields.*.code` | 场景 |
+| --- | --- |
+| `INVALID` | 注册/匹配/广场的目录 code 不存在、已停用或不属于本人学院 |
+| `MAJOR_COLLEGE_MISMATCH` | 注册时专业不属于所选学院 |
+| `FIELD_IMMUTABLE` | `PUT /api/me` 携带注册后不可改字段（`grade`/`college`/`college_code`/`major`/`major_code` 等） |
+
 ## 9. OpenAPI 与契约冻结
 
 - 机器可读契约：`docs/openapi.yaml`（OpenAPI 3.0.3）；与本文冲突以本文为准，并同步修 YAML。
@@ -916,6 +978,11 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | A-13 | 公开寝室页归档/解散 → 404；不返回 contact/uid |
 | A-14 | 注册重复邮箱 → 409 `EMAIL_TAKEN`；邀请码错误统一 400 `INVITE_INVALID` |
 | A-15 | 限频超限 → 429 + `Retry-After` |
+| A-16 | `GET /api/catalog` 免登录 → 200；仅启用目录，当前 31 学院 / 138 专业；`label` 为 `code-name` |
+| A-17 | 注册只提交 `college_code`/`major_code`：201 且 `user.grade=2026`、名称由目录派生；不再接受 `grade`/`college`/`major` 名称 |
+| A-18 | 注册 `college_code`/`major_code` 不存在/停用/不归属 → 400 `VALIDATION_ERROR` + `detail.fields` 的 `INVALID`/`MAJOR_COLLEGE_MISMATCH` |
+| A-19 | `PUT /api/me` 仅 `nickname` 成功；带 `grade`/`college`/`college_code`/`major`/`major_code` → 400 `VALIDATION_ERROR` 且 `detail.fields.{field}.code=FIELD_IMMUTABLE`；带 `gender` → 403 `GENDER_IMMUTABLE` |
+| A-20 | `GET /api/match?major_code=`、`GET /api/rooms?major_code=` 只返回本院系该专业；非法/跨院 code → 400；不再接受 `major` 名称参数 |
 
 ## 11. 与手册 §7 的差异登记
 
@@ -929,6 +996,9 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | D-06 | 分页上限 50（脚手架已修正） | 手册 §7.1 | `config/api.py` 的 `max_page_size=50` 已改 |
 | D-07 | `RoomMember` 用 `created_at`，不设 `joined_at` | 03 §1.5.2 | 02 §5.1/§5.3 的“joined_at”字样已修正 |
 | D-08 | 举报不提供列表；处理结果可选 `SYSTEM` 通知 | 03 §1.8.2 | 手册 §7.2 不新增端点 |
+| D-09 | 注册请求 `grade`/`college`/`major` 名称改为 `college_code`/`major_code`，年级固定 2026 | 《待确认-院系专业目录改造》v3 §4.1/§6.1 | 前端只提交 code；名称由服务端从目录派生 |
+| D-10 | `GET /api/match`、`GET /api/rooms` 专业筛选参数 `major` 改为 `major_code`，学院过滤改用 `college_code` | v3 §6.2 | 旧名称参数不再支持；非法 code → 400 `VALIDATION_ERROR` |
+| D-11 | 新增公开 `GET /api/catalog`（当前 31 学院 / 138 专业） | v3 §6.1 | `openapi.yaml` 同步增加 `Catalog` schema |
 
 ## 12. 变更记录
 
@@ -941,4 +1011,5 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | v1.4-draft | 2026-11-15 | 终态寝室只读详情：`members` 返回全部历史成员（最终名单）；非终态仍仅 ACTIVE |
 | v1.5-draft | 2026-11-15 | `ConnectionRequest.expires_at` 可空；`CONFIRMED` 为 `null`，同步 03 §1.6/OpenAPI |
 | v1.6-draft | 2026-11-16 | M6 修复（P2-1/WK-03）：新增只读 `GET /api/timewindow`（`TimeWindowStatus`，本地时区显式例外），同步 §1.8/§3.13/§4.7 与 OpenAPI |
+| v1.7-draft | 2026-11-30 | 2026 级目录改造：新增公开 `GET /api/catalog`（31 学院/138 专业）；注册改 `college_code`/`major_code` 且 `grade` 固定 2026；`PUT /api/me` 仅 `nickname`；匹配/寝室广场专业筛选改 `major_code`；补字段级错误与 A-16～A-20 |
 

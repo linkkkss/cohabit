@@ -46,6 +46,22 @@ COMPUTER = "计算机学院"
 FOREIGN = "外国语学院"
 COLLEGES = (COMPUTER, FOREIGN)
 
+_COLLEGE_CODES = {COMPUTER: "09", FOREIGN: "17"}
+_MAJOR_CODES = {
+    "软件工程": "711",
+    "计算机科学": "090",
+    "英语": "171",
+    "日语": "172",
+}
+
+
+def _college_code(name: str) -> str:
+    return _COLLEGE_CODES.get(name, "")
+
+
+def _major_code(name: str) -> str:
+    return _MAJOR_CODES.get(name, "")
+
 STUDENT_PASSWORD = "Demo1234!"
 ADMIN_PASSWORD = "Admin1234!"
 ADMIN_EMAIL = "admin@cohabit.local"
@@ -314,7 +330,7 @@ def build_students() -> list[StudentRow]:
                     email=email,
                     nickname=f"{prefix}{index:02d}",
                     gender=gender,
-                    grade=((index - 1) % 4) + 1,
+                    grade=2026,
                     major=major,
                 )
             )
@@ -552,9 +568,11 @@ class Command(BaseCommand):
             uid=ADMIN_UID,
             nickname=ADMIN_NICKNAME,
             gender=User.Gender.MALE,
-            grade=1,
+            grade=2026,
             college=COMPUTER,
+            college_code=_college_code(COMPUTER),
             major="软件工程",
+            major_code=_major_code("软件工程"),
             role=User.Role.ADMIN,
             status=User.Status.ACTIVE,
             is_staff=True,
@@ -578,7 +596,9 @@ class Command(BaseCommand):
                 gender=row.gender,
                 grade=row.grade,
                 college=row.college,
+                college_code=_college_code(row.college),
                 major=row.major,
+                major_code=_major_code(row.major),
                 role=User.Role.STUDENT,
                 status=User.Status.ACTIVE,
             )
@@ -632,7 +652,9 @@ class Command(BaseCommand):
                 member_count=spec["member_count"],
                 gender=spec["gender"],
                 college=spec["college"],
+                college_code=_college_code(spec["college"]),
                 major=owner.major,
+                major_code=_major_code(owner.major),
                 tags=list(spec["tags"]),
                 status=spec["status"],
                 archived_at=(
@@ -1110,6 +1132,7 @@ class Command(BaseCommand):
         for college in COLLEGES:
             window = TimeWindow.objects.create(
                 college=college,
+                college_code=_college_code(college),
                 start_at=start_at,
                 end_at=end_at,
                 note=WINDOW_NOTE,
