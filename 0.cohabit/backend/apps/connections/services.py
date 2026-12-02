@@ -19,6 +19,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.accounts.visibility import is_hidden_bot
 from apps.adminops.models import Block
 from apps.core.audit import write_audit
 from apps.notifications.models import Notification
@@ -184,6 +185,9 @@ def _assert_account_active(user: Any) -> None:
 
 def _assert_room_joinable(room: Room) -> None:
     """寝室仍可加入（docs/04 §8 的 ROOM_* 错误码）。"""
+    if is_hidden_bot(room.owner):
+        # Bot 关闭后其寝室不能再被邀请/申请/确认进入；对现有成员无影响。
+        raise RoomNotFound()
     if room.status == Room.Status.ARCHIVED:
         raise RoomArchived(room.code)
     if room.status == Room.Status.DISSOLVED:
@@ -494,12 +498,16 @@ def create_request(
         target = User.objects.filter(uid=uid).first()
         if target is None or getattr(target, "status", None) != User.Status.ACTIVE:
             raise UserNotFound()
+        if is_hidden_bot(target):
+            raise UserNotFound()
 
         lock_users([actor.pk, target.pk])
         actor = User.objects.get(pk=actor.pk)
         target = User.objects.get(pk=target.pk)
         _assert_account_active(actor)
         if getattr(target, "status", None) != User.Status.ACTIVE:
+            raise UserNotFound()
+        if is_hidden_bot(target):
             raise UserNotFound()
 
         if actor.college != target.college:
@@ -529,6 +537,8 @@ def create_request(
         if room_pk is not None:
             room = lock_room_row(room_pk)
             if room is None:
+                raise RoomNotFound()
+            if is_hidden_bot(room.owner):
                 raise RoomNotFound()
 
         _assert_no_open_between(actor, target)
@@ -598,6 +608,9 @@ def accept_request(
         require_locked_window(row.initiator.college, at=now)
         lock_users([row.initiator_id, row.target_id])
         current = _relock_request(row.pk)
+        if is_hidden_bot(current.initiator) or is_hidden_bot(current.target):
+            # Bot 关闭后其发出的/收到的请求对真实用户不可见、不可操作。
+            raise UserNotFound()
         if _expire_if_due(current, now, request_id=request_id):
             expired = True
         else:

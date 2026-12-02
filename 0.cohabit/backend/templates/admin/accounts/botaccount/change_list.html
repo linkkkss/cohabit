@@ -1,0 +1,23 @@
+{% extends "admin/change_list.html" %}
+
+{% comment %}
+  Bot 账号页工具栏（docs/待确认-Bot演示账号 §4.7）。
+
+  只覆盖 page_actions：在页头追加「全部启用 / 全部停用」两个 POST 按钮，分别提交到
+  BotAccountAdmin.toggle_all_bots（带 CSRF token，服务端再做 admin_view + change 权限校验）。
+  列表、筛选、搜索、批量动作与单行开关全部沿用 Django/jazzmin 的 change_list，不重写整份模板。
+{% endcomment %}
+
+{% block page_actions %}
+  <form method="post" action="{% url 'admin:accounts_botaccount_toggle_all' %}" class="d-flex flex-wrap gap-2">
+    {% csrf_token %}
+    <button type="submit" name="enabled" value="true" class="btn btn-success btn-sm"
+            title="把所有 Bot 账号的「对真人可见」开关打开（单行开关仍可单独调整）">
+      全部启用
+    </button>
+    <button type="submit" name="enabled" value="false" class="btn btn-outline-danger btn-sm"
+            title="把所有 Bot 账号从真人列表/详情/寝室中隐藏（数据保留，可随时重新启用）">
+      全部停用
+    </button>
+  </form>
+{% endblock %}

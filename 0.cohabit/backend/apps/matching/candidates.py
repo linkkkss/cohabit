@@ -11,6 +11,7 @@ from typing import Any
 from django.db.models import QuerySet
 
 from apps.accounts.models import User
+from apps.accounts.visibility import exclude_hidden_bots, is_hidden_bot
 from apps.adminops.models import Block
 from apps.connections.models import ConnectionRequest
 from apps.rooms.models import RoomMember
@@ -47,6 +48,8 @@ def is_candidate(
         return False
     if getattr(candidate, "is_active", True) is not True:
         return False
+    if is_hidden_bot(candidate):
+        return False
     if getattr(candidate, "college_code", None) != getattr(seeker, "college_code", None):
         return False
     if getattr(candidate, "gender", None) != getattr(seeker, "gender", None):
@@ -74,6 +77,7 @@ def candidate_queryset(seeker: Any) -> QuerySet[User]:
         .filter(profile__completeness=100)
         .select_related("profile")
     )
+    queryset = exclude_hidden_bots(queryset)
 
     active_member_ids = RoomMember.objects.filter(
         status=RoomMember.Status.ACTIVE,

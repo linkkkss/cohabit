@@ -108,6 +108,13 @@ def test_admin_stats_returns_counts_for_staff():
     staff = make_user(uid="4000000002", email="stats-staff@stu.edu.cn", is_staff=True)
     other = make_user(uid="4000000003", email="stats-other@stu.edu.cn")
     make_user(uid="4000000004", email="stats-disabled@stu.edu.cn", status=User.Status.DISABLED, is_active=False)
+    make_user(uid="4000000005", email="stats-bot-on@stu.edu.cn", is_bot=True)
+    make_user(
+        uid="4000000006",
+        email="stats-bot-off@stu.edu.cn",
+        is_bot=True,
+        bot_enabled=False,
+    )
     room = Room.objects.create(
         code="400000001",
         title="测试寝室",
@@ -140,10 +147,17 @@ def test_admin_stats_returns_counts_for_staff():
     assert response.status_code == 200
     payload = response.json()
     assert payload["users"] == {
-        "total": User.objects.count(),
-        "active": User.objects.filter(status="ACTIVE", is_active=True).count(),
-        "disabled": User.objects.filter(status="DISABLED").count(),
+        "total": User.objects.filter(is_bot=False).count(),
+        "active": User.objects.filter(is_bot=False, status="ACTIVE", is_active=True).count(),
+        "disabled": User.objects.filter(is_bot=False, status="DISABLED").count(),
     }
+    assert payload["bots"] == {
+        "total": User.objects.filter(is_bot=True).count(),
+        "enabled": User.objects.filter(is_bot=True, bot_enabled=True).count(),
+        "disabled": User.objects.filter(is_bot=True, bot_enabled=False).count(),
+    }
+    assert payload["users"]["total"] + payload["bots"]["total"] == User.objects.count()
+    assert payload["bots"]["disabled"] >= 1
     assert payload["rooms"] == {
         "total": Room.objects.count(),
         "active": Room.objects.filter(status__in=("RECRUITING", "FULL", "LOCKED")).count(),
@@ -156,5 +170,38 @@ def test_admin_stats_returns_counts_for_staff():
     assert payload["blocks"]["total"] >= 1
     assert payload["generated_at"]
     assert room.status == Room.Status.DISSOLVED
+
+
+def test_admin_stats_counts_only_real_users_in_users_block():
+    staff = make_user(uid="4100000001", email="stats-real-staff@stu.edu.cn", is_staff=True)
+    make_user(uid="4100000002", email="stats-real-1@stu.edu.cn")
+    make_user(uid="4100000003", email="stats-real-2@stu.edu.cn")
+    User.objects.bulk_create(
+        [
+            User(
+                uid=f"0000{index:06d}",
+                email=f"stats-bot-bulk-{index}@stu.edu.cn",
+                nickname=f"Bot{index}",
+                gender=User.Gender.FEMALE,
+                grade=2026,
+                college="计算机学院",
+                major="软件工程",
+                is_bot=True,
+                bot_enabled=True,
+            )
+            for index in range(2760)
+        ],
+        batch_size=500,
+    )
+    client = APIClient()
+    client.force_authenticate(user=staff)
+
+    response = client.get("/api/admin/stats")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["users"]["total"] == 3
+    assert payload["bots"]["total"] == 2760
+    assert payload["users"]["total"] + payload["bots"]["total"] == User.objects.count()
 
 

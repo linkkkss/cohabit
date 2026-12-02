@@ -60,7 +60,12 @@ def health_check(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def admin_stats(request):
-    """管理看板计数（docs/04 §4.7）：仅 staff 可访问。"""
+    """管理看板计数（docs/04 §4.7）：仅 staff 可访问。
+
+    ``users`` 只统计真人（``is_bot=False``），``bots`` 只统计 Bot
+    （``is_bot=True``）；两者互斥，``users.total + bots.total`` 等于全表
+    ``User.objects.count()``。
+    """
     if not getattr(request.user, "is_staff", False):
         return Response(
             {
@@ -76,7 +81,8 @@ def admin_stats(request):
     from apps.connections.models import ConnectionRequest
     from apps.rooms.models import Room
 
-    users = User.objects.all()
+    users = User.objects.filter(is_bot=False)
+    bots = User.objects.filter(is_bot=True)
     rooms = Room.objects.all()
     connections = ConnectionRequest.objects.all()
     reports = Report.objects.all()
@@ -86,6 +92,11 @@ def admin_stats(request):
             "total": users.count(),
             "active": users.filter(status="ACTIVE", is_active=True).count(),
             "disabled": users.filter(status="DISABLED").count(),
+        },
+        "bots": {
+            "total": bots.count(),
+            "enabled": bots.filter(bot_enabled=True).count(),
+            "disabled": bots.filter(bot_enabled=False).count(),
         },
         "rooms": {
             "total": rooms.count(),

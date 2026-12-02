@@ -22,6 +22,7 @@ from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.accounts.visibility import exclude_hidden_bots, is_hidden_bot
 from apps.adminops.models import Block
 from apps.connections.models import OPEN_STATUSES, ConnectionRequest
 from apps.core.audit import write_audit
@@ -439,6 +440,8 @@ def join_room_for_confirm(
 
         locked_room = lock_room_row(room_pk)
         if locked_room is None:
+            raise RoomNotFound()
+        if is_hidden_bot(locked_room.owner):
             raise RoomNotFound()
         _assert_joinable(locked_room)
         if RoomMember.objects.filter(
@@ -1105,6 +1108,8 @@ def square_rooms(
         .select_related("owner")
         .prefetch_related("members__user")
     )
+    # 关闭的 Bot 名下寝室不出现在广场（对现有成员仍可见，见 get_room_for_viewer）。
+    queryset = exclude_hidden_bots(queryset, field="owner")
     # 有寝室历史（含 LEFT/REMOVED/ARCHIVED）都不能再进同一个房间（R-13），
     # 广场直接不展示这些房间，避免用户点了才报错。
     visited = RoomMember.objects.filter(user_id=viewer.pk).values("room_id")
@@ -1153,6 +1158,10 @@ def get_room_for_viewer(
             # 原成员保留只读历史（docs/02 §4.8/§4.9）；公开页仍 404。
             return room, membership
         raise RoomNotFound()
+    # Bot 关闭后其寝室对非成员不可见；上面的 ACTIVE/终态成员分支保证
+    # 已与 Bot 同寝的真实用户仍能查看自己的寝室。
+    if is_hidden_bot(room.owner):
+        raise RoomNotFound()
     if membership is not None:
         # 曾经是成员但已离开/被移除：非终态房间不再可见（R-13 不可重进）。
         raise RoomNotFound()
@@ -1170,6 +1179,8 @@ def public_room(code: Any) -> Room:
         .first()
     )
     if room is None or room.status not in OPEN_ROOM_STATUSES:
+        raise RoomNotFound()
+    if is_hidden_bot(room.owner):
         raise RoomNotFound()
     return room
 

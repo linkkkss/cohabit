@@ -123,12 +123,15 @@ def public_profile(target: Any, viewer: Any) -> Any:
     from django.db.models import Q
 
     from apps.accounts.models import User
+    from apps.accounts.visibility import is_hidden_bot
     from apps.adminops.models import Block
     from apps.matching.exceptions import BlockedError, ProfileNotFoundError
 
     uid = str(target or "").strip()
     found = User.objects.filter(uid=uid).first() if uid else None
     if found is None or getattr(found, "is_active", True) is not True:
+        raise ProfileNotFoundError()
+    if is_hidden_bot(found):
         raise ProfileNotFoundError()
     if getattr(found, "status", None) != User.Status.ACTIVE:
         raise ProfileNotFoundError()

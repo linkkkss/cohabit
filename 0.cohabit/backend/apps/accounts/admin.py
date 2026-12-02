@@ -9,13 +9,18 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm as BaseUserChangeForm
 from django.contrib.auth.forms import UserCreationForm as BaseUserCreationForm
-from django.http import HttpResponse
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import HttpResponse, HttpResponseBadRequest
+from django.shortcuts import redirect
+from django.urls import path, reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.core.audit import write_audit
 
 from . import lifecycle
-from .models import ContactInfo, InviteCode, User, generate_invite_code
+from .models import BotAccount, ContactInfo, InviteCode, User, generate_invite_code
 
 # 导出白名单：不含 email / password / 联系方式（docs/06 FA-08、S-03）。
 USER_EXPORT_COLUMNS = (
@@ -34,6 +39,16 @@ USER_EXPORT_COLUMNS = (
     "created_at",
 )
 
+# Bot 导出沿用用户白名单列，末尾追加 Bot 专属的两个布尔列（docs/待确认-Bot演示账号 §4.7）。
+BOT_EXPORT_COLUMNS = (*USER_EXPORT_COLUMNS, "is_bot", "bot_enabled")
+
+# 导出时需要用 get_*_display() 的枚举列（其余列直接取字段值）。
+_USER_EXPORT_DISPLAY_GETTERS = {
+    "gender": "get_gender_display",
+    "role": "get_role_display",
+    "status": "get_status_display",
+}
+
 
 def _csv_response(filename: str, header: tuple[str, ...], rows) -> HttpResponse:
     response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -48,6 +63,43 @@ def _csv_response(filename: str, header: tuple[str, ...], rows) -> HttpResponse:
 def _request_id(request) -> str:
     value = request.headers.get("X-Request-Id") or request.META.get("HTTP_X_REQUEST_ID")
     return str(value or "")[:64]
+
+
+def _user_export_rows(users, columns: tuple[str, ...]):
+    """按白名单列把用户/Bot queryset 转成 CSV 行；枚举列取 ``get_*_display()`` 文案。"""
+    for user in users:
+        row = []
+        for column in columns:
+            getter = _USER_EXPORT_DISPLAY_GETTERS.get(column)
+            if getter is not None:
+                row.append(getattr(user, getter)())
+            elif column == "created_at":
+                row.append(user.created_at.isoformat() if user.created_at else "")
+            else:
+                row.append(getattr(user, column))
+        yield tuple(row)
+
+
+def _export_users_csv(
+    request,
+    queryset,
+    *,
+    columns: tuple[str, ...],
+    filename: str,
+    model_name: str,
+) -> HttpResponse:
+    """用户页与 Bot 页共用的 CSV 导出：同一套白名单列 + 同一条 ``AUDIT_EXPORTED`` 审计。"""
+    users = queryset.order_by("pk")
+    rows = _user_export_rows(users.iterator(), columns)
+    write_audit(
+        "AUDIT_EXPORTED",
+        "user",
+        None,
+        actor=request.user,
+        meta={"model": model_name, "count": users.count(), "columns": list(columns)},
+        request_id=_request_id(request),
+    )
+    return _csv_response(filename, columns, rows)
 
 
 class UserCreationForm(BaseUserCreationForm):
@@ -233,6 +285,17 @@ class UserAdmin(BaseUserAdmin):
     filter_horizontal = ("groups", "user_permissions")
     actions = ("disable_users", "export_users_csv")
 
+    #: 用户页默认只展示真人，Bot 账号统一到「Bot 账号」页管理。
+    #: 过滤放在 get_queryset 里并按类属性开关，子类覆盖 include_bots=True 即可拿回 Bot，
+    #: 不会因为父类写死 exclude 而让 Bot 页变空。
+    include_bots = False
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if not self.include_bots:
+            qs = qs.exclude(is_bot=True)
+        return qs
+
     def get_readonly_fields(self, request, obj=None):
         """编辑页只读展示年级与目录 code；已有账号在学生端和后台编辑表单都不提供修改入口。
 
@@ -291,6 +354,9 @@ class UserAdmin(BaseUserAdmin):
 
     @admin.action(description="禁用所选用户（级联清理在途请求/寝室）")
     def disable_users(self, request, queryset):
+        # 动作 queryset 来自 changelist 的 get_queryset（已排除 Bot），这里再兜底一次，
+        # 避免外部直接调用时误停 Bot。
+        queryset = queryset.exclude(is_bot=True)
         disabled = 0
         skipped = 0
         for user in queryset.select_related("contact_info").order_by("pk"):
@@ -324,35 +390,165 @@ class UserAdmin(BaseUserAdmin):
 
     @admin.action(description="导出所选用户 CSV（不含邮箱/密码/联系方式）")
     def export_users_csv(self, request, queryset):
-        users = queryset.order_by("pk")
-        rows = (
-            (
-                user.uid,
-                user.nickname,
-                user.get_gender_display(),
-                user.grade,
-                user.college,
-                user.college_code,
-                user.major,
-                user.major_code,
-                user.get_role_display(),
-                user.get_status_display(),
-                user.is_staff,
-                user.is_active,
-                user.created_at.isoformat() if user.created_at else "",
-            )
-            for user in users.iterator()
+        return _export_users_csv(
+            request,
+            queryset.exclude(is_bot=True),
+            columns=USER_EXPORT_COLUMNS,
+            filename="users.csv",
+            model_name="User",
         )
-        write_audit(
-            "AUDIT_EXPORTED",
-            "user",
-            None,
-            actor=request.user,
-            meta={
-                "model": "User",
-                "count": users.count(),
-                "columns": list(USER_EXPORT_COLUMNS),
+
+
+@admin.register(BotAccount)
+class BotAccountAdmin(UserAdmin):
+    """Bot 账号运营页（docs/待确认-Bot演示账号 §4.7），与用户页保持同一套字段与搜索。
+
+    * 只读 Bot 子集：``get_queryset`` 强制 ``is_bot=True``，真人不出现在列表/筛选/导出/动作里；
+    * 单行开关：``list_editable=("bot_enabled",)``，勾选后点保存即写库；
+    * 一键开关：``toggle-all/`` 自定义 POST 端点（CSRF + ``admin_view`` + change 权限）；
+    * 禁用新增与物理删除：Bot 只能由 ``manage.py seed_bots`` 维护，后台只做启停。
+    """
+
+    change_list_template = "admin/accounts/botaccount/change_list.html"
+    list_display = (
+        "uid",
+        "email",
+        "nickname",
+        "gender",
+        "college_code",
+        "major_code",
+        "bot_enabled",
+        "status",
+        "is_active",
+        "created_at",
+    )
+    list_filter = ("bot_enabled", "college_code", "major_code", "gender")
+    search_fields = UserAdmin.search_fields
+    list_editable = ("bot_enabled",)
+    ordering = ("uid",)
+    readonly_fields = ("uid", "is_bot", "last_login", "created_at", "updated_at")
+    actions = ("enable_bots", "disable_bots", "export_users_csv")
+    fieldsets = (
+        (None, {"fields": ("uid", "email", "password")}),
+        (
+            "个人信息",
+            {
+                "fields": (
+                    "nickname",
+                    "gender",
+                    "grade",
+                    "college",
+                    "college_code",
+                    "major",
+                    "major_code",
+                )
             },
-            request_id=_request_id(request),
+        ),
+        (
+            "角色与状态",
+            {"fields": ("role", "status", "is_staff", "is_active", "is_bot", "bot_enabled")},
+        ),
+        ("权限", {"fields": ("groups", "user_permissions")}),
+        ("时间", {"fields": ("last_login", "created_at", "updated_at")}),
+    )
+
+    #: 必须先让父类 ``get_queryset`` 放行 Bot（``include_bots=True``）再收窄成 Bot 子集；
+    #: 顺序反了（父类仍 exclude(is_bot=True)）会让本页永远 0 行，这是本页最容易踩的坑。
+    include_bots = True
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_bot=True)
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+    def get_urls(self):
+        custom_urls = [
+            path(
+                "toggle-all/",
+                self.admin_site.admin_view(require_POST(self.toggle_all_bots)),
+                name="accounts_botaccount_toggle_all",
+            ),
+        ]
+        return custom_urls + super().get_urls()
+
+    def toggle_all_bots(self, request):
+        """一键启用/停用全部 Bot（POST，参数 ``enabled=true|false``），并写审计留痕。"""
+        if not self.has_change_permission(request):
+            raise PermissionDenied("没有修改 Bot 账号的权限")
+        raw = str(request.POST.get("enabled") or "").strip().lower()
+        if raw not in {"true", "false"}:
+            return HttpResponseBadRequest("enabled 参数必须是 true 或 false")
+        enabled = raw == "true"
+        with transaction.atomic():
+            updated = BotAccount.objects.filter(is_bot=True).update(
+                bot_enabled=enabled, updated_at=timezone.now()
+            )
+            write_audit(
+                "BOT_TOGGLE_ALL",
+                "user",
+                None,
+                actor=request.user,
+                meta={"model": "BotAccount", "scope": "all", "enabled": enabled, "count": updated},
+                request_id=_request_id(request),
+            )
+        action_label = "启用" if enabled else "停用"
+        self.message_user(request, f"已{action_label}全部 {updated} 个 Bot 账号。", messages.SUCCESS)
+        return redirect(reverse(f"{self.admin_site.name}:accounts_botaccount_changelist"))
+
+    @admin.action(description="启用所选 Bot")
+    def enable_bots(self, request, queryset):
+        self._set_bots_enabled(request, queryset, True, audit_action="BOT_BULK_ENABLED", label="启用")
+
+    @admin.action(description="停用所选 Bot")
+    def disable_bots(self, request, queryset):
+        self._set_bots_enabled(request, queryset, False, audit_action="BOT_BULK_DISABLED", label="停用")
+
+    def _set_bots_enabled(self, request, queryset, enabled: bool, *, audit_action: str, label: str) -> None:
+        # 双保险：动作 queryset 再按 is_bot=True 过滤一次，任何情况下都不会改到真人。
+        bots = queryset.filter(is_bot=True)
+        with transaction.atomic():
+            updated = bots.update(bot_enabled=enabled, updated_at=timezone.now())
+            write_audit(
+                audit_action,
+                "user",
+                None,
+                actor=request.user,
+                meta={
+                    "model": "BotAccount",
+                    "scope": "selected",
+                    "enabled": enabled,
+                    "count": updated,
+                },
+                request_id=_request_id(request),
+            )
+        if updated:
+            self.message_user(request, f"已{label} {updated} 个 Bot 账号。", messages.SUCCESS)
+        else:
+            self.message_user(request, "所选账号中没有 Bot。", messages.WARNING)
+
+    def save_model(self, request, obj, form, change: bool) -> None:
+        """单行/详情页改动 ``bot_enabled`` 时补一条审计（list_editable 走 ``save_form``→本方法）。"""
+        super().save_model(request, obj, form, change)
+        if "bot_enabled" in getattr(form, "changed_data", ()):
+            write_audit(
+                "BOT_TOGGLED",
+                "user",
+                obj.pk,
+                actor=request.user,
+                meta={"model": "BotAccount", "enabled": obj.bot_enabled, "via": "inline"},
+                request_id=_request_id(request),
+            )
+
+    @admin.action(description="导出所选 Bot CSV（白名单列 + is_bot/bot_enabled）")
+    def export_users_csv(self, request, queryset):
+        return _export_users_csv(
+            request,
+            queryset.filter(is_bot=True),
+            columns=BOT_EXPORT_COLUMNS,
+            filename="bots.csv",
+            model_name="BotAccount",
         )
-        return _csv_response("users.csv", USER_EXPORT_COLUMNS, rows)

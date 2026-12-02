@@ -16,6 +16,9 @@ from apps.core.models import BaseModel
 UID_LENGTH = 10
 UID_MAX_ATTEMPTS = 5
 UID_VALIDATOR = RegexValidator(r"^\d{10}$", "UID 必须是 10 位数字")
+# Bot 的 UID 固定以 0000 开头；真人 UID 由 generate_uid() 排除该前缀，
+# 因此 0000 可以当作可靠的 Bot 标记，无需解析邮箱或布尔标记。
+BOT_UID_PREFIX = "0000"
 
 # 邀请码生成器排除易混淆字符 0/O/1/I（docs/03 §1.3.4）；校验允许 A-Z0-9，
 # 以兼容文档/seed 固定码（如 COHAB2026）。
@@ -43,8 +46,15 @@ def generate_invite_code(length: int = INVITE_CODE_LENGTH) -> str:
 
 
 def generate_uid() -> str:
-    """生成 10 位数字 UID（允许前导零），如 ``0834215769``。"""
-    return f"{secrets.randbelow(10**UID_LENGTH):0{UID_LENGTH}d}"
+    """生成 10 位数字 UID（允许前导零），如 ``0834215769``。
+
+    循环重生成直到不以 ``0000`` 开头：让真人 UID 永不以 0000 开头，
+    0000 成为可靠的 Bot 标记（拒绝概率 1/10000）。
+    """
+    while True:
+        uid = f"{secrets.randbelow(10**UID_LENGTH):0{UID_LENGTH}d}"
+        if not uid.startswith(BOT_UID_PREFIX):
+            return uid
 
 
 class UserManager(BaseUserManager):
@@ -162,6 +172,12 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
     status = models.CharField("状态", max_length=10, choices=Status.choices, default=Status.ACTIVE)
     is_staff = models.BooleanField("可访问后台", default=False)
     is_active = models.BooleanField("有效", default=True)
+    is_bot = models.BooleanField("是否为 Bot", default=False, db_index=True)
+    bot_enabled = models.BooleanField(
+        "Bot 可见",
+        default=True,
+        help_text="仅对 is_bot=True 生效；关闭后前端列表/详情/寝室全部不可见",
+    )
     last_active_at = models.DateTimeField(
         "最近活跃时间",
         null=True,
@@ -193,6 +209,16 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
         if self.email:
             self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
+
+
+class BotAccount(User):
+    """Bot 账号的 Admin 代理：复用 User 表，不新增字段或表。"""
+
+    class Meta:
+        proxy = True
+        verbose_name = "Bot 账号"
+        verbose_name_plural = "Bot 账号"
+        ordering = ("uid",)
 
 
 class InviteCode(BaseModel):

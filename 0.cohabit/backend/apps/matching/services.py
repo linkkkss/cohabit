@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.accounts.models import User
+from apps.accounts.visibility import is_hidden_bot
 from apps.adminops.models import Block
 from apps.connections.models import ConnectionRequest
 from apps.matching import algorithm
@@ -85,6 +86,9 @@ def _resolve_target(seeker: Any, uid: str) -> tuple[Any, Any]:
 
     target = User.objects.filter(uid=uid).first()
     if target is None or getattr(target, "is_active", True) is not True:
+        raise ProfileNotFoundError()
+    if is_hidden_bot(target):
+        # Bot 关闭后对前端完全不可见，与不存在统一 404（不泄露存在性）。
         raise ProfileNotFoundError()
     if getattr(target, "status", None) != User.Status.ACTIVE:
         raise ProfileNotFoundError()

@@ -58,7 +58,7 @@
 
 | 标识 | 形态 | 用途 |
 | --- | --- | --- |
-| `uid` | 10 位数字字符串，保留前导零（`0834215769`） | 用户对外标识、搜索、匹配、请求目标 |
+| `uid` | 10 位数字字符串，保留前导零（`0834215769`） | 用户对外标识、搜索、匹配、请求目标；Bot 的 UID 同为 10 位纯数字，但以 `0000` 开头（如 `0000007103`） |
 | `code` | 9 位数字字符串（`482913756`） | 寝室对外编号、分享页、详情 |
 | `college_code` / `major_code` | 字符串目录代码（`09` / `711`） | 学院/专业目录对齐；注册与筛选只认 code，响应同时带名称快照 |
 | `id` | 内部自增整数 | 请求、转让、通知、举报；只在本人可见资源中使用 |
@@ -69,6 +69,8 @@
 
 - 对外分享/详情寝室用 `code`；房主管理动作（锁定/解散/转让/移除）用内部 `id`，前端先从 `GET /api/rooms/mine` 或详情取得。
 - 用户标识统一 `uid`；不要用 email 作为对外标识。
+- Bot 账号的 UID 为 10 位纯数字、以 `0000` 开头（真人 UID 不使用该前缀）；对前端而言仍是合法的 10 位 UID，URL/参数校验不因 Bot 放宽。
+- Bot 被关闭（`bot_enabled=false`）时，匹配候选、匹配详情/评分、用户公开页、寝室广场/详情/公开页、对 Bot 的组寝请求创建/接受与入寝申请等详情类接口按不存在返回 404，不泄露其存在性；关闭不清数据、不改 `status`，重新开启即恢复。已与 Bot 同寝的真实成员仍可查看自己的寝室（不破坏既有数据），但在途请求保留且不能继续推进。
 - 学院/专业以目录 `college_code`/`major_code` 为准；`college`/`major` 是注册/建寝时的名称快照，只用于展示与历史一致性，不作为筛选或关联键。
 - 选择器展示 `code-name`（如 `09-计算机科学与工程学院`）；学生端卡片只展示名称，不展示 code。
 - 非参与者访问请求统一 404 `CONNECTION_NOT_FOUND`，不暴露存在性。
@@ -762,7 +764,20 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | --- | --- | --- |
 | `GET /api/health` | 无 | DB/版本；DB 故障 503 |
 | `GET /api/timewindow` | 登录 | 本学院时间窗阶段（§3.13 `TimeWindowStatus`）：OPEN/UPCOMING/CLOSED + 倒计时；无记录/无学院=CLOSED；只读，不返回 409；尾斜杠可选 |
-| `GET /api/admin/stats` | staff | 可选看板：用户/寝室/请求/举报计数 |
+| `GET /api/admin/stats` | staff | 可选看板：用户（仅真人）/Bot/寝室/请求/举报计数 |
+
+`GET /api/admin/stats` 响应为计数对象（`generated_at` 为服务器本地时区 ISO）：
+
+| 字段 | 说明 |
+| --- | --- |
+| `users.total` | 真人用户数（`is_bot=false`），**不含 Bot**；`users.active`/`users.disabled` 同样只统计真人 |
+| `bots.total` | Bot 账号数（`is_bot=true`，当前 seed 为 2760） |
+| `bots.enabled` | `is_bot=true` 且 `bot_enabled=true` |
+| `bots.disabled` | `is_bot=true` 且 `bot_enabled=false` |
+| `rooms` / `connections` / `reports` / `blocks` | 同既有看板，分别含 `total` 及各自子计数 |
+| `generated_at` | 服务器本地时区 ISO 时间 |
+
+> `users.total` 与 `bots.total` 互斥，二者相加等于全表 `User` 数；仪表盘「用户总数」不再包含 Bot。Bot 的 `status` 保持 `ACTIVE`，开关走 `bot_enabled`，不要用 `status=DISABLED` 关闭 Bot。
 
 ## 5. 动作矩阵
 
