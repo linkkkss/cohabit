@@ -19,10 +19,12 @@ from rest_framework.views import APIView
 
 from apps.accounts.exceptions import accounts_exception_handler
 from apps.accounts.permissions import IsStudentOrReadOnly
+from apps.rooms.models import RoomMember
 from apps.rooms.serializers import room_summary
 from config.api import StandardPagination
 
 from . import services
+from .exceptions import AlreadyInRoom
 from .models import ConnectionRequest
 from .serializers import (
     ConnectionCreateSerializer,
@@ -50,6 +52,16 @@ def _request_id(request: Request) -> str:
 
 def _reload(request: Request, connection_id: int) -> ConnectionRequest:
     return services.get_request(request.user, connection_id)
+
+
+def _active_room_code(user: Any) -> str:
+    """当前用户 ACTIVE 寝室编号；没有则返回空串（B2 409 语义）。"""
+    membership = (
+        RoomMember.objects.filter(user=user, status=RoomMember.Status.ACTIVE)
+        .select_related("room")
+        .first()
+    )
+    return membership.room.code if membership is not None else ""
 
 
 class ConnectionCollectionView(ConnectionAPIView):
@@ -142,11 +154,22 @@ class ConnectionConfirmView(ConnectionAPIView):
     """``POST /api/connections/:id/confirm``：两步确认（第一步 CONFIRMING）。"""
 
     def post(self, request: Request, connection_id: int) -> Response:
-        _, row, room = services.confirm_request(
-            request.user,
-            connection_id,
-            request_id=_request_id(request),
-        )
+        try:
+            _, row, room = services.confirm_request(
+                request.user,
+                connection_id,
+                request_id=_request_id(request),
+            )
+        except AlreadyInRoom as exc:
+            payload: dict[str, Any] = {
+                "code": exc.error_code,
+                "message": exc.error_message,
+                "detail": exc.error_detail,
+            }
+            room_code = _active_room_code(request.user)
+            if room_code:
+                payload["current_room_code"] = room_code
+            return Response(payload, status=exc.status_code)
         payload = connection_detail(_reload(request, row.pk), request.user)
         if room is not None:
             payload["room"] = room_summary(room, request.user)

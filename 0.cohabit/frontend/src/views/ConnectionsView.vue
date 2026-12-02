@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { apiErrorStatus } from '@/api/client'
+import { apiErrorBody, apiErrorCode, apiErrorStatus } from '@/api/client'
 import {
   acceptConnection,
   cancelConnection,
@@ -18,7 +18,9 @@ import ConfirmDialog from '@/components/rooms/ConfirmDialog.vue'
 import ConnectionCard from '@/components/connections/ConnectionCard.vue'
 import ConnectionDetailPanel from '@/components/connections/ConnectionDetailPanel.vue'
 import { connectionCounterpart, connectionPath } from '@/components/connections/connectionFormat'
+import { roomDetailPath } from '@/components/rooms/roomFormat'
 import SecurityActions from '@/components/security/SecurityActions.vue'
+import { useAuthStore } from '@/stores/auth'
 
 /**
  * 请求列表（docs/04 §4.4；docs/05 §7.2）：收到的 / 发出的两个 tab，
@@ -46,6 +48,23 @@ const dialogKind = ref<DialogKind | ''>('')
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+
+/** 409 冲突后的顶部提示：带上当前寝室号，并提供「查看寝室」入口。 */
+const roomNotice = ref('')
+const roomNoticeCode = ref('')
+
+/**
+ * F6：25 秒静默轮询，与详情面板保持一致。
+ * 他端确认成寝后，本端列表里的其余请求会自动变成「已加入其他寝室」。
+ */
+const POLL_INTERVAL = 25_000
+let pollTimer: number | null = null
+
+/** F4：已在寝室的用户不能再接受新的邀请（服务端仍会返回 can_accept）。 */
+const acceptDisabledReason = computed(() =>
+  auth.hasRoom ? '你已在寝室中，不能再接受新的邀请。' : '',
+)
 
 // 深链 /connections?role=sent 直接打开发出的请求（列表 tab 与路由同步）。
 if (route.query.role === 'sent') {
@@ -92,14 +111,14 @@ const emptyTitle = computed(() => {
     : '还没有发出的请求。去匹配页看看，主动邀请一个合适的室友。'
 })
 
-async function load(reset: boolean): Promise<void> {
-  if (reset) {
+async function load(reset: boolean, silent = false): Promise<void> {
+  if (reset && !silent) {
     state.value = 'loading'
     error.value = ''
     notice.value = ''
   }
   const nextPage = reset ? 1 : page.value + 1
-  loadingMore.value = !reset
+  loadingMore.value = !reset && !silent
   try {
     const data = await fetchConnections({
       role: role.value,
@@ -113,6 +132,10 @@ async function load(reset: boolean): Promise<void> {
     state.value = 'ready'
   } catch (caught) {
     if (reset) {
+      // 静默轮询失败时保留当前列表，避免打断正在浏览的内容。
+      if (silent) {
+        return
+      }
       error.value = connectionErrorMessage(caught)
       state.value = 'error'
     } else {
@@ -120,7 +143,54 @@ async function load(reset: boolean): Promise<void> {
     }
   } finally {
     loadingMore.value = false
+    syncPolling()
   }
+}
+
+function stopPolling(): void {
+  if (pollTimer !== null) {
+    window.clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+/** 只有在列表可见、没有弹窗/操作进行时才静默刷新。 */
+function syncPolling(): void {
+  stopPolling()
+  if (detailId.value !== null) {
+    return
+  }
+  pollTimer = window.setInterval(() => {
+    if (document.hidden || busyId.value !== null || dialogTarget.value !== null) {
+      return
+    }
+    void load(true, true)
+  }, POLL_INTERVAL)
+}
+
+/**
+ * F7：ALREADY_IN_ROOM / TARGET_IN_ROOM 说明本端（或对方）已经成寝。
+ * 先同步 `auth.fetchMe()` 让 hasRoom 生效，再刷新列表让按钮自动失效。
+ */
+async function handleRoomConflict(caught: unknown): Promise<void> {
+  const body = apiErrorBody(caught)
+  const rawCode =
+    body && typeof body === 'object' && 'current_room_code' in body
+      ? (body as Record<string, unknown>).current_room_code
+      : ''
+  const responseCode = typeof rawCode === 'string' ? rawCode : ''
+  actionError.value = ''
+  try {
+    await auth.fetchMe()
+  } catch {
+    // 已入寝但 /me 暂时失败时，仍继续刷新列表。
+  }
+  await load(true)
+  const roomCode = responseCode || auth.room?.code || ''
+  roomNoticeCode.value = roomCode
+  roomNotice.value = roomCode
+    ? `你已在 #${roomCode} 寝室中，其余在途请求已自动关闭。`
+    : '你已经在寝室中了，其余在途请求已自动关闭。'
 }
 
 function setRole(next: Role): void {
@@ -151,6 +221,11 @@ async function accept(connection: ConnectionSummary): Promise<void> {
     notice.value = '已同意，联系方式只对你们两个人可见。'
     await router.push(connectionPath(connection.id))
   } catch (caught) {
+    const code = apiErrorCode(caught)
+    if (code === 'ALREADY_IN_ROOM' || code === 'TARGET_IN_ROOM') {
+      await handleRoomConflict(caught)
+      return
+    }
     actionError.value = connectionErrorMessage(caught)
     const statusCode = apiErrorStatus(caught)
     if (statusCode === 404 || statusCode === 409) {
@@ -246,9 +321,14 @@ const dialogConfirmLabel = computed(() => {
 })
 
 function onVisibilityChange(): void {
-  if (!document.hidden && !detailId.value) {
-    void load(true)
+  if (document.hidden) {
+    stopPolling()
+    return
   }
+  if (!detailId.value) {
+    void load(true, true)
+  }
+  syncPolling()
 }
 
 /** 列表里的安全入口：拉黑会由后端关闭进行中的请求，所以重新拉取列表。 */
@@ -268,6 +348,8 @@ watch(
   (value) => {
     if (value === undefined) {
       void load(true)
+    } else {
+      stopPolling()
     }
   },
 )
@@ -277,9 +359,11 @@ onMounted(() => {
   if (!detailId.value && !invalidDetail.value) {
     void load(true)
   }
+  syncPolling()
 })
 
 onBeforeUnmount(() => {
+  stopPolling()
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
@@ -310,6 +394,26 @@ onBeforeUnmount(() => {
     </NoticeBar>
     <NoticeBar v-if="notice" tone="info">
       <p>{{ notice }}</p>
+    </NoticeBar>
+    <NoticeBar v-if="roomNotice" tone="warn" title="你已加入寝室">
+      <p>{{ roomNotice }}</p>
+      <RouterLink
+        v-if="roomNoticeCode"
+        class="btn btn-small btn-ghost notice-room-link"
+        :to="roomDetailPath(roomNoticeCode)"
+      >
+        查看寝室 #{{ roomNoticeCode }}
+      </RouterLink>
+    </NoticeBar>
+    <NoticeBar v-else-if="auth.hasRoom" tone="info" title="只读">
+      <p>你已在寝室中，不能再接受新的邀请。进行中的请求可以继续查看。</p>
+      <RouterLink
+        v-if="auth.room?.code"
+        class="btn btn-small btn-ghost notice-room-link"
+        :to="roomDetailPath(auth.room.code)"
+      >
+        查看我的寝室 #{{ auth.room.code }}
+      </RouterLink>
     </NoticeBar>
 
     <div class="toolbar connections-toolbar">
@@ -387,6 +491,7 @@ onBeforeUnmount(() => {
         <ConnectionCard
           :connection="connection"
           :busy="busyId === connection.id"
+          :accept-disabled-reason="acceptDisabledReason"
           @accept="accept(connection)"
           @decline="openDialog(connection, 'decline')"
           @confirm="router.push(connectionPath(connection.id))"
@@ -442,6 +547,11 @@ onBeforeUnmount(() => {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+}
+
+.notice-room-link {
+  justify-self: start;
+  margin-top: 4px;
 }
 
 .connections-head h1 {

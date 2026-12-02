@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { apiErrorStatus } from '@/api/client'
+import { apiErrorBody, apiErrorCode, apiErrorStatus } from '@/api/client'
 import {
   acceptConnection,
   cancelConnection,
@@ -23,6 +23,7 @@ import ContactPanel from './ContactPanel.vue'
 import DeadlineProgress from './DeadlineProgress.vue'
 import DeadlineText from './DeadlineText.vue'
 import SecurityActions from '@/components/security/SecurityActions.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   CONNECTION_PHASES,
   closeReasonAdvice,
@@ -63,6 +64,13 @@ const actionError = ref('')
 const actionInfo = ref('')
 const busyAction = ref<ActionKind | ''>('')
 const dialog = ref<DialogKind | ''>('')
+const auth = useAuthStore()
+
+/** 409 冲突后的顶部提示：带上当前寝室号，并提供「查看寝室」入口。 */
+const roomNotice = ref('')
+const roomNoticeCode = ref('')
+/** 成寝成功后同页其余动作全部禁用，避免重复确认。 */
+const actionsLocked = ref(false)
 
 let pollTimer: number | null = null
 
@@ -115,6 +123,17 @@ const preApproveBadge = computed(() =>
 )
 
 const isSent = computed(() => connection.value?.direction === 'sent')
+
+/** F5/F7：成寝成功或在寝时，同页其余操作按钮全部置灰。 */
+const actionLockReason = computed(() => {
+  if (actionsLocked.value) {
+    return '组寝已经成立，正在打开寝室…'
+  }
+  if (auth.hasRoom) {
+    return '你已在寝室中，不能再接受新的邀请。'
+  }
+  return ''
+})
 const myConfirmAt = computed(() => {
   const current = connection.value
   if (!current) {
@@ -278,6 +297,32 @@ function onVisibilityChange(): void {
   syncPolling()
 }
 
+/**
+ * F7：ALREADY_IN_ROOM / TARGET_IN_ROOM 说明本端（或对方）已经成寝。
+ * 先同步会话让 hasRoom 生效，再静默重拉详情（服务端会把在途请求自动关闭）。
+ */
+async function handleRoomConflict(caught: unknown): Promise<void> {
+  const body = apiErrorBody(caught)
+  const rawCode =
+    body && typeof body === 'object' && 'current_room_code' in body
+      ? (body as Record<string, unknown>).current_room_code
+      : ''
+  const responseCode = typeof rawCode === 'string' ? rawCode : ''
+  actionError.value = ''
+  actionsLocked.value = true
+  try {
+    await auth.fetchMe()
+  } catch {
+    // 已入寝但 /me 暂时失败时，仍继续刷新详情。
+  }
+  await load(true)
+  const roomCode = responseCode || auth.room?.code || ''
+  roomNoticeCode.value = roomCode
+  roomNotice.value = roomCode
+    ? `你已在 #${roomCode} 寝室中，这个请求会自动关闭。`
+    : '你已经在寝室中了，这个请求会自动关闭。'
+}
+
 async function runAction(kind: ActionKind): Promise<void> {
   const current = connection.value
   if (!current || busyAction.value) {
@@ -302,14 +347,28 @@ async function runAction(kind: ActionKind): Promise<void> {
     } else {
       const updated = await confirmConnection(current.id)
       connection.value = updated
-      if (updated.status === 'CONFIRMED' && updated.room?.code) {
+      if (updated.status === 'CONFIRMED') {
+        // F5：先同步会话（hasRoom 立即生效），再打开寝室；其余按钮保持禁用。
+        actionsLocked.value = true
         actionInfo.value = '组寝成立，正在打开寝室…'
-        await router.push(roomDetailPath(updated.room.code))
+        try {
+          await auth.fetchMe()
+        } catch {
+          // 会话同步失败不阻塞跳转，路由守卫会再兜一次。
+        }
+        if (updated.room?.code) {
+          await router.push(roomDetailPath(updated.room.code))
+        }
       } else {
         actionInfo.value = '已确认，等待对方确认。双方都确认后就会组成寝室。'
       }
     }
   } catch (caught) {
+    const code = apiErrorCode(caught)
+    if (code === 'ALREADY_IN_ROOM' || code === 'TARGET_IN_ROOM') {
+      await handleRoomConflict(caught)
+      return
+    }
     actionError.value = connectionErrorMessage(caught)
     const status = apiErrorStatus(caught)
     if (status === 404 || status === 409) {
@@ -366,6 +425,9 @@ watch(
     connection.value = null
     actionError.value = ''
     actionInfo.value = ''
+    roomNotice.value = ''
+    roomNoticeCode.value = ''
+    actionsLocked.value = false
     dialog.value = ''
     state.value = 'loading'
     stopPolling()
@@ -425,6 +487,19 @@ onBeforeUnmount(() => {
       </NoticeBar>
       <NoticeBar v-if="actionInfo" tone="info">
         <p>{{ actionInfo }}</p>
+      </NoticeBar>
+      <NoticeBar v-if="roomNotice" tone="warn" title="你已加入寝室">
+        <p>{{ roomNotice }}</p>
+        <RouterLink
+          v-if="roomNoticeCode"
+          class="btn btn-small btn-ghost notice-room-link"
+          :to="roomDetailPath(roomNoticeCode)"
+        >
+          查看寝室 #{{ roomNoticeCode }}
+        </RouterLink>
+      </NoticeBar>
+      <NoticeBar v-else-if="actionLockReason" tone="info" title="暂不能操作">
+        <p>{{ actionLockReason }}</p>
       </NoticeBar>
 
       <div class="detail-grid">
@@ -557,6 +632,7 @@ onBeforeUnmount(() => {
               :actions="connection.actions"
               :status="connection.status"
               :busy="busyAction !== ''"
+              :locked-reason="actionLockReason"
               size="md"
               @accept="onAction('accept')"
               @decline="onAction('decline')"
@@ -622,6 +698,11 @@ onBeforeUnmount(() => {
   display: grid;
   justify-items: center;
   gap: 12px;
+}
+
+.notice-room-link {
+  justify-self: start;
+  margin-top: 4px;
 }
 
 .detail-head {

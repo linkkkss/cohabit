@@ -13,12 +13,26 @@ const props = withDefaults(
     status: ConnectionStatus
     busy?: boolean
     size?: 'sm' | 'md'
+    /** 已在寝室等只读场景：所有动作置灰，并用 title 说明原因。 */
+    lockedReason?: string
+    /** 仅“同意”置灰：在寝用户不能再接受新的邀请。 */
+    acceptDisabledReason?: string
   }>(),
   {
     busy: false,
     size: 'sm',
+    lockedReason: '',
+    acceptDisabledReason: '',
   },
 )
+
+/** 在寝用户不能再接受新邀请；其余动作仍按服务端 actions 渲染。 */
+const acceptDisabled = computed(
+  () => props.busy || Boolean(props.lockedReason) || Boolean(props.acceptDisabledReason),
+)
+const actionsDisabled = computed(() => props.busy || Boolean(props.lockedReason))
+const acceptTitle = computed(() => props.acceptDisabledReason || props.lockedReason || undefined)
+const lockedTitle = computed(() => props.lockedReason || undefined)
 
 const emit = defineEmits<{
   (event: 'accept'): void
@@ -46,7 +60,8 @@ const buttonClass = computed(() => (props.size === 'md' ? 'btn' : 'btn btn-small
       v-if="actions.can_accept"
       type="button"
       :class="[buttonClass, 'btn-primary']"
-      :disabled="busy"
+      :disabled="acceptDisabled"
+      :title="acceptTitle"
       @click="emit('accept')"
     >
       同意
@@ -55,7 +70,8 @@ const buttonClass = computed(() => (props.size === 'md' ? 'btn' : 'btn btn-small
       v-if="actions.can_decline"
       type="button"
       :class="[buttonClass, 'btn-ghost']"
-      :disabled="busy"
+      :disabled="actionsDisabled"
+      :title="lockedTitle"
       @click="emit('decline')"
     >
       拒绝
@@ -64,7 +80,8 @@ const buttonClass = computed(() => (props.size === 'md' ? 'btn' : 'btn btn-small
       v-if="actions.can_confirm"
       type="button"
       :class="[buttonClass, 'btn-primary']"
-      :disabled="busy"
+      :disabled="actionsDisabled"
+      :title="lockedTitle"
       @click="emit('confirm')"
     >
       {{ confirmLabel(status) }}
@@ -73,8 +90,8 @@ const buttonClass = computed(() => (props.size === 'md' ? 'btn' : 'btn btn-small
       v-if="actions.can_pre_approve"
       type="button"
       :class="[buttonClass, 'btn-ghost', 'btn-pre']"
-      :disabled="busy"
-      title="先记下你的同意；对方上线后点一次“同意”就直接成立组寝，不必同时在线"
+      :disabled="actionsDisabled"
+      :title="lockedTitle || '先记下你的同意；对方上线后点一次“同意”就直接成立组寝，不必同时在线'"
       @click="emit('pre-approve')"
     >
       我先同意
@@ -83,7 +100,8 @@ const buttonClass = computed(() => (props.size === 'md' ? 'btn' : 'btn btn-small
       v-if="actions.can_cancel"
       type="button"
       :class="[buttonClass, 'btn-ghost', 'btn-end']"
-      :disabled="busy"
+      :disabled="actionsDisabled"
+      :title="lockedTitle"
       @click="emit('cancel')"
     >
       {{ cancelLabel(status) }}

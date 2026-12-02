@@ -14,6 +14,8 @@ const { fetchMatchesMock, fetchProfileMock, routeMock, catalogMock, authMock } =
   },
   authMock: {
     isAuthenticated: true,
+    hasRoom: false,
+    room: null as { code: string } | null,
     user: { college: '计算机科学与工程学院', college_code: '09', major: '计算机科学与技术' },
   },
 }))
@@ -45,6 +47,8 @@ function mountPage() {
 describe('MatchPage 专业目录筛选', () => {
   beforeEach(() => {
     routeMock.query = {}
+    authMock.hasRoom = false
+    authMock.room = null
     catalogMock.status = 'ready'
     catalogMock.error = ''
     catalogMock.load.mockClear()
@@ -97,5 +101,45 @@ describe('MatchPage 专业目录筛选', () => {
 
     const lastCall = fetchMatchesMock.mock.calls.at(-1)?.[0] as Record<string, unknown>
     expect(lastCall.major_code).toBeUndefined()
+  })
+})
+
+describe('MatchPage 只读态', () => {
+  beforeEach(() => {
+    routeMock.query = {}
+    catalogMock.status = 'ready'
+    catalogMock.error = ''
+    catalogMock.load.mockClear()
+    catalogMock.majorsFor.mockReset()
+    catalogMock.majorsFor.mockReturnValue(OWN_MAJORS)
+    fetchMatchesMock.mockReset()
+    fetchMatchesMock.mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
+    fetchProfileMock.mockReset()
+    fetchProfileMock.mockResolvedValue({ tags: [] })
+  })
+
+  it('已在寝室时显示只读提示与“查看我的寝室”，列表照常加载', async () => {
+    authMock.hasRoom = true
+    authMock.room = { code: 'R-1024' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    // 只读不拦列表：仍然请求候选。
+    expect(fetchMatchesMock).toHaveBeenCalled()
+
+    const banner = wrapper.get('.read-only-banner')
+    expect(banner.text()).toContain('你已在 R-1024 寝室中')
+    expect(banner.text()).toContain('不能发起新的邀请')
+    const link = wrapper.findAll('a').find((item) => item.text() === '查看我的寝室')
+    expect(link).toBeTruthy()
+  })
+
+  it('未成寝用户不显示只读提示', async () => {
+    authMock.hasRoom = false
+    authMock.room = null
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('.read-only-banner').exists()).toBe(false)
   })
 })

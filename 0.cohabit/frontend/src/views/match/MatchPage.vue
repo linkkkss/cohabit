@@ -48,6 +48,14 @@ const majorOptions = computed(() => {
 const selected = ref<MatchScore | null>(null)
 const dialogOpen = ref(false)
 
+/**
+ * 只读态（待确认-匹配页只读与多流确认 §4.1 F2）：
+ * 已在寝室的用户仍可浏览候选、筛选与详情，但不能再发起邀请。
+ * 统一由 `auth.hasRoom` 派生，不新增 store。
+ */
+const readOnly = computed(() => auth.hasRoom)
+const roomCode = computed(() => auth.room?.code ?? '')
+
 const emptyTitle = computed(() =>
   incomplete.value ? '先完成画像' : '还没有候选',
 )
@@ -166,6 +174,13 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
       <p v-if="status === 'ready' && !incomplete" class="fine match-count">共 {{ total }} 位候选</p>
     </header>
 
+    <NoticeBar v-if="readOnly" class="read-only-banner" tone="info" title="只读浏览">
+      <p>你已在 {{ roomCode }} 寝室中，可以浏览候选与详情，但不能发起新的邀请。</p>
+      <RouterLink class="btn btn-small btn-ghost read-only-action" :to="{ name: 'rooms' }">
+        查看我的寝室
+      </RouterLink>
+    </NoticeBar>
+
     <div class="match-filters">
       <div class="filter-fixed">
         <span class="chip">本学院</span>
@@ -277,6 +292,15 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
 
 .match-count {
   margin: 0;
+}
+
+.read-only-banner {
+  margin-bottom: 20px;
+}
+
+.read-only-action {
+  display: inline-flex;
+  margin-top: 8px;
 }
 
 .match-filters {

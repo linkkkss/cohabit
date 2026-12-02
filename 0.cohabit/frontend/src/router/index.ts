@@ -10,7 +10,7 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     /** 需要画像 100%；未完成跳 /onboarding。 */
     requiresProfile?: boolean
-    /** 已入寝用户不能进入（如匹配页），跳 /rooms。 */
+    /** 已入寝用户不能进入（跳 /rooms）；当前无路由使用，保留供将来页面使用。 */
     requiresNoRoom?: boolean
     /** 仅游客可见（登录页）；已登录用户直接回到落点。 */
     guestOnly?: boolean
@@ -40,11 +40,11 @@ const routes: RouteRecordRaw[] = [
     path: '/match',
     name: 'match',
     component: () => import('@/views/MatchView.vue'),
+    // 在寝用户也可只读浏览匹配页（不能发起邀请，由页面内的只读态兜住）。
     meta: {
       title: '匹配',
       requiresAuth: true,
       requiresProfile: true,
-      requiresNoRoom: true,
     },
   },
   {

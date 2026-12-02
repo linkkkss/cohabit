@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -848,6 +848,58 @@ def pre_approve_request(
 # --------------------------------------------------------------------------- #
 # confirm（两步）
 # --------------------------------------------------------------------------- #
+def _cancel_open_request(
+    other: ConnectionRequest,
+    room: Room | None,
+    *,
+    request_id: str = "",
+) -> bool:
+    """把单条在途请求收口为 ``CANCELLED/AUTO_CANCELLED``（幂等）。
+
+    只有仍处于 OPEN 状态的行会被条件更新，因此重复执行不会重复写通知/审计；
+    返回本次是否真正关闭。
+    """
+    updated = ConnectionRequest.objects.filter(
+        pk=other.pk,
+        status__in=OPEN_STATUSES,
+    ).update(
+        status=ConnectionRequest.Status.CANCELLED,
+        close_reason=ConnectionRequest.CloseReason.AUTO_CANCELLED,
+        closed_by=None,
+        version=F("version") + 1,
+        updated_at=timezone.now(),
+    )
+    if not updated:
+        return False
+    payload: dict[str, Any] = {
+        "connection_id": other.pk,
+        "reason": "AUTO_CANCELLED",
+    }
+    if room is not None:
+        payload["room_code"] = room.code
+    for party in (other.initiator, other.target):
+        notify(party, Notification.Type.SYSTEM, payload)
+    meta: dict[str, Any] = {"reason": "AUTO_CANCELLED"}
+    if other.room_id is not None:
+        meta["room_id"] = other.room_id
+    elif room is not None:
+        meta["room_id"] = room.pk
+    write_audit(
+        "CONNECTION_AUTO_CANCELLED",
+        "connection",
+        other.pk,
+        actor=None,
+        meta=meta,
+        request_id=request_id,
+    )
+    # 同步内存实例，避免调用方随后读到旧状态。
+    other.status = ConnectionRequest.Status.CANCELLED
+    other.close_reason = ConnectionRequest.CloseReason.AUTO_CANCELLED
+    other.closed_by = None
+    other.version += 1
+    return True
+
+
 def _close_other_open_requests(
     locked: dict[int, ConnectionRequest],
     current: ConnectionRequest,
@@ -855,48 +907,57 @@ def _close_other_open_requests(
     *,
     request_id: str = "",
 ) -> int:
-    """成立后关闭双方其余在途请求（docs/02 §3.5.4）。"""
+    """成立后关闭双方其余在途请求（docs/02 §3.5.4）。
+
+    先收口锁定集合内的请求，再按双方 uid 重扫一遍兜底关闭锁定集合之外的
+    孤儿请求（B1 加固）；两步都走条件更新，重复执行不会重复通知。
+    """
     closed = 0
     for other in locked.values():
         if other.pk == current.pk:
             continue
         if other.status not in OPEN_STATUSES:
             continue
-        other.status = ConnectionRequest.Status.CANCELLED
-        other.close_reason = ConnectionRequest.CloseReason.AUTO_CANCELLED
-        other.closed_by = None
-        other.version += 1
-        other.save(
-            update_fields=[
-                "status",
-                "close_reason",
-                "closed_by",
-                "version",
-                "updated_at",
-            ]
+        if _cancel_open_request(other, room, request_id=request_id):
+            closed += 1
+    closed += _close_orphan_open_requests(
+        locked,
+        current,
+        room,
+        request_id=request_id,
+    )
+    return closed
+
+
+def _close_orphan_open_requests(
+    locked: dict[int, ConnectionRequest],
+    current: ConnectionRequest,
+    room: Room | None,
+    *,
+    request_id: str = "",
+) -> int:
+    """按双方 uid 重扫 OPEN 请求，关闭不在本事务锁定集合中的孤儿（B1）。
+
+    成立分支只锁定 ``_open_request_ids_for`` 返回的请求；若并发窗口里存在
+    未被锁到的在途请求，这里按 ``PENDING/CONTACT_SHARED/CONFIRMING`` 兜底
+    收口，保证「任一处成寝后其余在途请求全部关闭」。条件更新保证幂等。
+    """
+    party_ids = sorted({current.initiator_id, current.target_id})
+    queryset = (
+        ConnectionRequest.objects.select_related("initiator", "target")
+        .filter(
+            Q(initiator_id__in=party_ids) | Q(target_id__in=party_ids),
+            status__in=OPEN_STATUSES,
         )
-        payload: dict[str, Any] = {
-            "connection_id": other.pk,
-            "reason": "AUTO_CANCELLED",
-        }
-        if room is not None:
-            payload["room_code"] = room.code
-        for party in (other.initiator, other.target):
-            notify(party, Notification.Type.SYSTEM, payload)
-        meta: dict[str, Any] = {"reason": "AUTO_CANCELLED"}
-        if other.room_id is not None:
-            meta["room_id"] = other.room_id
-        elif room is not None:
-            meta["room_id"] = room.pk
-        write_audit(
-            "CONNECTION_AUTO_CANCELLED",
-            "connection",
-            other.pk,
-            actor=None,
-            meta=meta,
-            request_id=request_id,
-        )
-        closed += 1
+        .exclude(pk__in=list(locked))
+        .order_by("pk")
+    )
+    closed = 0
+    for other in queryset:
+        if other.pk == current.pk:
+            continue
+        if _cancel_open_request(other, room, request_id=request_id):
+            closed += 1
     return closed
 
 
@@ -977,6 +1038,14 @@ def confirm_request(
         if _expire_if_due(current, now, request_id=request_id):
             expired = True
         else:
+            # G4：并发双确认的败者会先被收口为 CANCELLED；若其发起人已入住，
+            # 优先返回 ALREADY_IN_ROOM（前端据此刷新并提示），而非 REQUEST_CLOSED。
+            if (
+                current.status not in OPEN_STATUSES
+                and current.room_id is None
+                and _active_membership(current.initiator) is not None
+            ):
+                raise AlreadyInRoom()
             _assert_confirmable(current)
             if _own_confirm_at(current, actor) is not None:
                 raise AlreadyConfirmed()

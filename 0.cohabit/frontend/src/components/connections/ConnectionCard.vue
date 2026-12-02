@@ -28,9 +28,15 @@ const props = withDefaults(
   defineProps<{
     connection: ConnectionSummary
     busy?: boolean
+    /** 已在寝室等只读场景：所有动作置灰并说明原因。 */
+    lockedReason?: string
+    /** 仅“同意”置灰：在寝用户不能再接受新的邀请。 */
+    acceptDisabledReason?: string
   }>(),
   {
     busy: false,
+    lockedReason: '',
+    acceptDisabledReason: '',
   },
 )
 
@@ -111,6 +117,8 @@ const otherActive = computed(() =>
       :actions="connection.actions"
       :status="connection.status"
       :busy="busy"
+      :locked-reason="lockedReason"
+      :accept-disabled-reason="acceptDisabledReason"
       @accept="emit('accept')"
       @decline="emit('decline')"
       @confirm="emit('confirm')"

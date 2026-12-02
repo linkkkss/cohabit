@@ -5,8 +5,10 @@ import {
   createConnection,
   connectionErrorMessage,
 } from '@/api/connections'
+import { apiErrorBody, apiErrorCode } from '@/api/client'
 import { fetchPublicUser, fetchQuestionnaire, type PublicUser, type Questionnaire } from '@/api/profiles'
 import type { MatchScore } from '@/api/matching'
+import { useAuthStore } from '@/stores/auth'
 import AvatarBadge from '@/components/common/AvatarBadge.vue'
 import NoticeBar from '@/components/common/NoticeBar.vue'
 import TagChips from '@/components/common/TagChips.vue'
@@ -30,6 +32,20 @@ const emit = defineEmits<{
   (event: 'update:open', value: boolean): void
   (event: 'blocked', uid: string): void
 }>()
+
+const auth = useAuthStore()
+
+/**
+ * 只读态（待确认-匹配页只读与多流确认 §4.1 F3）：已在寝室的用户能看详情，
+ * 但不能发起新的邀请；统一由 `auth.hasRoom` 派生，不新增 store。
+ */
+const readOnly = computed(() => auth.hasRoom)
+
+/** 后端判定“对方已在寝室”（409 TARGET_IN_ROOM）后置灰邀请按钮：重试也不会成功。 */
+const targetInRoom = ref(false)
+
+/** 守卫兜底提示：只读/对方在寝时正常点击不到，用于程序化触发时给出说明。 */
+const inviteGuardNotice = ref('')
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
 const publicUser = ref<PublicUser | null>(null)
@@ -123,6 +139,19 @@ async function loadPublic(): Promise<void> {
   }
 }
 
+/** 409 TARGET_IN_ROOM；兼容 INVALID_STATE 用 `detail.reason` 细分同语义的情况。 */
+function isTargetInRoomError(error: unknown): boolean {
+  if (apiErrorCode(error) === 'TARGET_IN_ROOM') {
+    return true
+  }
+  const detail = apiErrorBody(error)?.detail
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    (detail as { reason?: unknown }).reason === 'TARGET_IN_ROOM'
+  )
+}
+
 function resetInvite(): void {
   capacity.value = 4
   message.value = ''
@@ -130,15 +159,26 @@ function resetInvite(): void {
   inviteError.value = ''
   sentTo.value = ''
   reportNotice.value = ''
+  inviteGuardNotice.value = ''
 }
 
 async function submitInvite(): Promise<void> {
+  // 只读态守卫：已在寝室 / 对方已在寝室时不发请求，只给出说明（§4.1 F3）。
+  if (readOnly.value) {
+    inviteGuardNotice.value = '你已在寝室中，暂不能发起新的邀请。'
+    return
+  }
+  if (targetInRoom.value) {
+    inviteGuardNotice.value = '对方已在寝室中，暂时不能发起新的邀请。'
+    return
+  }
   const target = props.match?.target
   if (!target || inviteStatus.value === 'submitting' || inviteStatus.value === 'success') {
     return
   }
   inviteStatus.value = 'submitting'
   inviteError.value = ''
+  inviteGuardNotice.value = ''
   try {
     const text = message.value.trim().slice(0, MESSAGE_SEND_LIMIT)
     await createConnection({
@@ -150,6 +190,12 @@ async function submitInvite(): Promise<void> {
     sentTo.value = target.nickname
     inviteStatus.value = 'success'
   } catch (error) {
+    if (isTargetInRoomError(error)) {
+      targetInRoom.value = true
+      inviteStatus.value = 'idle'
+      inviteGuardNotice.value = '对方已在寝室中，暂时不能发起新的邀请。'
+      return
+    }
     inviteStatus.value = 'error'
     inviteError.value = connectionErrorMessage(error, '邀请没有发送成功，请稍后重试。')
   }
@@ -190,6 +236,7 @@ watch(
 watch(
   () => props.match?.target.uid,
   () => {
+    targetInRoom.value = false
     resetInvite()
     if (props.open) {
       void loadPublic()
@@ -307,6 +354,14 @@ onMounted(() => {
         </RouterLink>
       </section>
 
+      <section v-else-if="readOnly" class="dialog-section invite-section invite-readonly">
+        <h3>发起邀请</h3>
+        <p class="invite-readonly-text">你已在寝室中，暂不能发起新的邀请。</p>
+        <p class="fine">
+          你仍可以浏览候选、查看详情和评分。如需更换寝室，请先在“我的寝室”里退出当前寝室。
+        </p>
+      </section>
+
       <section v-else class="dialog-section invite-section">
         <h3>发起邀请</h3>
         <fieldset class="choice-field">
@@ -342,12 +397,21 @@ onMounted(() => {
         </p>
       </section>
 
-      <p v-if="inviteStatus !== 'success'" class="fine dialog-unlock">
+      <p v-if="inviteStatus !== 'success' && !readOnly" class="fine dialog-unlock">
         双方都同意后，这里会显示彼此的联系方式。
       </p>
     </div>
 
     <footer class="dialog-foot">
+      <NoticeBar v-if="readOnly" tone="warn" title="只读浏览">
+        你已在寝室中，暂不能发起新的邀请。
+      </NoticeBar>
+      <NoticeBar v-else-if="targetInRoom" tone="warn" title="暂时不能邀请">
+        对方已在寝室中。
+      </NoticeBar>
+      <NoticeBar v-else-if="inviteGuardNotice" tone="warn">
+        {{ inviteGuardNotice }}
+      </NoticeBar>
       <NoticeBar
         v-if="inviteStatus === 'error' && inviteError"
         tone="error"
@@ -360,7 +424,14 @@ onMounted(() => {
           v-if="inviteStatus !== 'success'"
           type="button"
           class="btn btn-primary"
-          :disabled="!match || submitting"
+          :disabled="!match || submitting || readOnly || targetInRoom"
+          :title="
+            readOnly
+              ? '你已在寝室中，暂不能发起新的邀请。'
+              : targetInRoom
+                ? '对方已在寝室中。'
+                : undefined
+          "
           @click="submitInvite"
         >
           {{ submitting ? '发送中…' : '发起邀请' }}
@@ -569,6 +640,25 @@ onMounted(() => {
   margin: 0;
   color: var(--coral-dark);
   font-size: 12px;
+}
+
+/* 只读态：保留「发起邀请」区块的位置并置灰说明，而不是整块消失。 */
+.invite-readonly {
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--sand) 70%, var(--paper));
+}
+
+.invite-readonly h3 {
+  color: var(--muted);
+}
+
+.invite-readonly .invite-readonly-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.6;
 }
 
 .invite-success {

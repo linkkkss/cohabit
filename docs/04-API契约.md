@@ -543,7 +543,7 @@
 | 方法/路径 | 权限 | 说明 |
 | --- | --- | --- |
 | `GET /api/users/:uid` | 同院同性别；未被拉黑 | 公开画像摘要；越权 404 |
-| `GET /api/match` | 同院同性别；画像 100 | 候选列表 + 分数；`major_code/tags/min_score/page/page_size` |
+| `GET /api/match` | 同院同性别；画像 100（不校验本人在寝） | 候选列表 + 分数；`major_code/tags/min_score/page/page_size`；在寝用户可只读浏览 |
 | `GET /api/match/:uid` | 同上 | 单人详情 + 分数 |
 | `POST /api/match/:uid/score` | 同上 | 只计算，不落库；用于“测试”按钮；限频 60/h |
 
@@ -580,6 +580,8 @@
 - 被拉黑 → 403 `BLOCKED`；跨院/跨性别/目标不存在 → 404 `PROFILE_NOT_FOUND`（不泄露目标存在性）。
 
 **POST /api/match/:uid/score**：无 body；200 `MatchScore`；不写通知/审计；限频。
+
+> **只读口径（2026-12）**：匹配路由是 `GET /api/match/`（尾斜杠可选；项目中没有 `/api/matching/`）。`GET /api/match/`、`GET /api/match/:uid`、`POST /api/match/:uid/score` 均**不校验本人是否已在寝室**——已在寝用户仍可浏览候选、详情与评分，前端据此进入只读态（只读态由 `auth.hasRoom` 派生，见 05 §7.2）。写入口径不变：`POST /api/connections` 创建人-人邀请时，本人已有 ACTIVE 寝室 → 409 `ALREADY_IN_ROOM`，目标已有 ACTIVE 寝室 → 409 `TARGET_IN_ROOM`；匹配页不提供退出寝室动作，只提示去“我的寝室”处理。
 
 ### 4.3 寝室（学生端）
 
@@ -658,7 +660,7 @@
 
 | 方法/路径 | 权限 | 说明 |
 | --- | --- | --- |
-| `POST /api/connections` | 登录、画像 100、无寝、窗口开 | 创建邀请/申请 |
+| `POST /api/connections` | 登录、画像 100、窗口开；人-人邀请要求双方无寝 | 创建邀请/申请 |
 | `GET /api/connections` | 参与者 | 收件/发件；`role=inbox|sent`、`status` 可叠加 |
 | `GET /api/connections/:id` | 参与者 | 详情；满足状态时含 contact |
 | `POST /api/connections/:id/accept` | 目标 | 第一步同意；`PENDING→CONTACT_SHARED`；若发起人已预确认则**直接成立** |
@@ -728,9 +730,26 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 - 第二次：
   - `INVITE(room=null)`：建寝；`capacity=capacity_pref`；`owner=initiator`；`gender/college` 快照；`title="{nickname}的寝室"`；`tags` 合并去重≤8；`member_count=2`；`status=FULL if capacity==2 else RECRUITING`；双方 `ACTIVE/OWNER|MEMBER`；
   - `INVITE(room≠null)` / `APPLY`：锁 Room，重读空位，加入；`member_count+1`；满员转 FULL 并清理该寝其余 open 请求；
-  - 关闭双方其余 open 请求 `AUTO_CANCELLED`；
+  - 关闭双方其余 open 请求 `AUTO_CANCELLED`（含未持锁孤儿请求的兜底收口；条件更新幂等，见 02 §3.5.4）；
   - 通知 N-04 `CONFIRMED`（双方）；若容量 2 另发 N-08 `ROOM_FULL`；审计 `ROOM_CREATED`/`MEMBER_JOINED`。
-- 响应 `ConnectionDetail` + `room`（已成立）；错误：`ALREADY_CONFIRMED`、`INVALID_STATE`、`REQUEST_CLOSED`、`REQUEST_EXPIRED`、`WINDOW_CLOSED`、`ROOM_FULL`、`ROOM_LOCKED`、`ROOM_ARCHIVED`、`ROOM_DISSOLVED`、`TARGET_IN_ROOM`、`WRONG_GENDER`、`WRONG_COLLEGE`。
+- 响应 `ConnectionDetail` + `room`（已成立）；错误：`ALREADY_CONFIRMED`、`INVALID_STATE`、`REQUEST_CLOSED`、`REQUEST_EXPIRED`、`WINDOW_CLOSED`、`ROOM_FULL`、`ROOM_LOCKED`、`ROOM_ARCHIVED`、`ROOM_DISSOLVED`、`ALREADY_IN_ROOM`、`TARGET_IN_ROOM`、`WRONG_GENDER`、`WRONG_COLLEGE`。
+
+**confirm 的 409 `ALREADY_IN_ROOM` 与 `current_room_code`**：
+
+- 触发：本人已有 ACTIVE 寝室（人-人邀请的 initiator/target、或入寝的加入方），或下面「已收口请求」的 G4 分支。
+- 响应在统一错误信封（`code` / `message` / `detail`）**顶层**附加 `current_room_code`：当前用户 ACTIVE 寝室的 9 位 code；仅当用户确有 ACTIVE 寝室时出现，无寝时不返回该字段。
+- `message` 为「你已有寝室，需先退出」；`detail` 仍按统一结构，`current_room_code` 不是 `detail` 子字段。
+
+```json
+{
+  "code": "ALREADY_IN_ROOM",
+  "message": "你已有寝室，需先退出",
+  "detail": null,
+  "current_room_code": "482913756"
+}
+```
+
+- **已收口请求的区分（G4）**：confirm 发现本请求已被其他路径收口时，若类型为 `INVITE(room=null)` 且**发起人**已有 ACTIVE 寝室 → 409 `ALREADY_IN_ROOM`（并发双确认的败者语义）；否则 → 409 `REQUEST_CLOSED`（已过期 → `REQUEST_EXPIRED`）。前端对 `ALREADY_IN_ROOM`/`TARGET_IN_ROOM` 统一 `fetchMe()` + 重拉列表并提示「你已加入寝室 #code」。
 
 ### 4.5 通知
 
@@ -886,7 +905,7 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 
 | 动作 | 前置 | 事务内写 | 通知 | 审计 |
 | --- | --- | --- | --- | --- |
-| 创建请求 | 窗口开、画像 100、双方无寝、同院同性别、未拉黑、无限频 | 请求 + 通知 + 审计 | N-01 | `CONNECTION_CREATED` |
+| 创建请求 | 窗口开、画像 100、同院同性别、未拉黑、无限频；人-人邀请双方无寝 | 请求 + 通知 + 审计 | N-01 | `CONNECTION_CREATED` |
 | accept | target、PENDING、窗口开、双方无寝 | 状态/时间；通知/审计 | N-02 | `CONNECTION_ACCEPTED` |
 | decline | target、PENDING | 状态；通知/审计 | N-05 | `CONNECTION_DECLINED` |
 | cancel | 见 §4.4 | 状态/原因；通知/审计 | N-06 | `CONNECTION_CANCELLED` |
@@ -937,7 +956,7 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | 409 | `REQUEST_CLOSED` | 请求已终态 |
 | 409 | `REQUEST_EXPIRED` | 懒过期刚关闭 |
 | 409 | `ALREADY_CONFIRMED` | 本人已确认过 |
-| 409 | `ALREADY_IN_ROOM` | 自己已有 ACTIVE 寝室 |
+| 409 | `ALREADY_IN_ROOM` | 自己已有 ACTIVE 寝室；confirm 时响应顶层附 `current_room_code`（§4.4） |
 | 409 | `TARGET_IN_ROOM` | 对方已有 ACTIVE 寝室 |
 | 409 | `DUPLICATE_REQUEST` | 双方已有在途请求（任一方向） |
 | 409 | `ROOM_FULL` | 寝室已满 |
@@ -1027,4 +1046,5 @@ query：`role=inbox|sent`（默认 inbox）、`status=PENDING|CONTACT_SHARED|CON
 | v1.5-draft | 2026-11-15 | `ConnectionRequest.expires_at` 可空；`CONFIRMED` 为 `null`，同步 03 §1.6/OpenAPI |
 | v1.6-draft | 2026-11-16 | M6 修复（P2-1/WK-03）：新增只读 `GET /api/timewindow`（`TimeWindowStatus`，本地时区显式例外），同步 §1.8/§3.13/§4.7 与 OpenAPI |
 | v1.7-draft | 2026-11-30 | 2026 级目录改造：新增公开 `GET /api/catalog`（31 学院/138 专业）；注册改 `college_code`/`major_code` 且 `grade` 固定 2026；`PUT /api/me` 仅 `nickname`；匹配/寝室广场专业筛选改 `major_code`；补字段级错误与 A-16～A-20 |
+| v1.8-draft | 2026-12-02 | 匹配只读与多流确认：`GET /api/match/` 系列不校验本人在寝（在寝可只读）；confirm 409 `ALREADY_IN_ROOM` 顶层附可选 `current_room_code`；补充已收口请求 G4 语义（`ALREADY_IN_ROOM` vs `REQUEST_CLOSED`）；成寝收口其余在途请求为幂等条件更新并补扫孤儿行 |
 
