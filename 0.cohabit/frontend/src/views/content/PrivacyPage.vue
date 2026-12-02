@@ -98,7 +98,7 @@ const CONTACT_LEVELS = [
     <section id="choices" class="card content-card">
       <h2>你的选择</h2>
       <ul class="rules-list">
-        <li>在设置页修改昵称、年级、学院和专业。</li>
+        <li>在设置页修改昵称；学院、专业、年级和性别在注册时确定，如需纠错请联系管理员。</li>
         <li>在联系方式区块修改 QQ、微信、手机号，或关闭某一项的展示开关。</li>
         <li>在设置页查看拉黑列表并解除拉黑。</li>
         <li>遇到骚扰、索要联系方式或广告，直接举报或拉黑。</li>

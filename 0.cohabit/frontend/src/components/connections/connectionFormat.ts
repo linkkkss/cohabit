@@ -91,7 +91,7 @@ export function counterpartMeta(user: UserSummary | null): string {
   if (!user) {
     return ''
   }
-  const parts = [user.college, user.major, user.grade ? `${user.grade} 年级` : '']
+  const parts = [user.college, user.major, user.grade ? `${user.grade} 级` : '']
   return parts.filter(Boolean).join(' · ')
 }
 

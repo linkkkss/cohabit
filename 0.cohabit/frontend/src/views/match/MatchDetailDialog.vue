@@ -89,7 +89,7 @@ const meta = computed(() => {
     return ''
   }
   const gender = target.gender === 'MALE' ? '男' : '女'
-  return [gender, target.grade ? `${target.grade} 年级` : '', target.college, target.major]
+  return [gender, target.grade ? `${target.grade} 级` : '', target.college, target.major]
     .filter((part) => Boolean(part))
     .join(' · ')
 })

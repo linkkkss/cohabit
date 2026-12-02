@@ -419,7 +419,7 @@ onMounted(load)
               </div>
               <div class="basic-row">
                 <dt>年级</dt>
-                <dd>{{ basic.grade ? `${basic.grade} 年级` : '未填写' }}</dd>
+                <dd>{{ basic.grade ? `${basic.grade} 级` : '未填写' }}</dd>
               </div>
               <div class="basic-row">
                 <dt>学院</dt>

@@ -22,7 +22,7 @@ const emit = defineEmits<{
 const meta = computed(() => {
   const target = props.match.target
   const gender = target.gender === 'MALE' ? '男' : '女'
-  const parts = [gender, target.grade ? `${target.grade} 年级` : '', target.college, target.major]
+  const parts = [gender, target.grade ? `${target.grade} 级` : '', target.college, target.major]
   return parts.filter((part) => Boolean(part)).join(' · ')
 })
 
