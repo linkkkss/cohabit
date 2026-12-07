@@ -54,6 +54,44 @@ cohabit/
 
 ## 本地启动（依赖已装，2026-11-15 验证）
 
+### 一条命令拉起（推荐，Windows）
+
+```powershell
+cd 0.cohabit\scripts
+.\dev.ps1 up          # 建 venv / .env / Postgres(5433)，migrate 后 seed_demo，起 8000 + 5173
+```
+
+启动后：前端 <http://127.0.0.1:5173>，后端 <http://127.0.0.1:8000>，管理后台 `/admin/`。
+
+要在本地看到和评审截图一致的界面（圆顶画廊需要足够多的寝室），再跑一次「演示数据」：
+
+```powershell
+cd 0.cohabit\backend
+# 1) 院系专业目录（不导会看不到学院/专业，也跑不了 seed_bots）
+.\.venv\Scripts\python.exe manage.py import_catalog
+# 2) 两个演示账号（林知夏 / 周予安）+ 初始画像
+.\.venv\Scripts\python.exe manage.py seed_review_pair --reset
+# 3) 2760 个 Bot、552 间寝室：广场与匹配页有足够内容
+.\.venv\Scripts\python.exe manage.py seed_bots
+```
+
+> `reset_business_data` 会顺带清空时间窗；如果看到「组寝窗口已关闭」，在 shell 里补一条：
+>
+> ```powershell
+> .\.venv\Scripts\python.exe manage.py shell -c "from django.utils import timezone; from datetime import timedelta; from apps.rooms.models import TimeWindow; now=timezone.now(); TimeWindow.objects.update_or_create(college='化学化工学院', defaults=dict(college_code='19', start_at=now-timedelta(days=2), end_at=now+timedelta(days=60), note='演示时间窗'))"
+> ```
+
+演示账号：
+
+| 角色 | 账号 | 密码 |
+| --- | --- | --- |
+| 学生（画像完整，可直接看匹配/广场） | `demo_hg_01@stu.edu.cn` | `Demo1234!` |
+| 学生（用于走完组寝流程） | `demo_hg_02@stu.edu.cn` | `Demo1234!` |
+| 管理员 | `admin@cohabit.local` | `Admin1234!` |
+
+同网段的其他设备直接访问 `http://<本机局域网 IP>:5173` 即可；`CSRF_TRUSTED_ORIGINS` 在 dev 下会自动带上本机的局域网地址，无需手动改配置。
+
+
 ### 后端（Django 8000）
 
 ```powershell
