@@ -31,6 +31,7 @@ function select(value: string): void {
         :key="option.value"
         class="option"
         :class="{ 'option-selected': modelValue === option.value }"
+        @click.prevent="select(option.value)"
       >
         <input
           class="option-input"
@@ -113,5 +114,23 @@ function select(value: string): void {
   .option {
     transition: none;
   }
+}
+
+/* 选中态要一眼看得出来：左侧一个实心圆点 */
+.option::before {
+  content: '';
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.option-selected::before {
+  border-color: var(--ink);
+  background: var(--coral);
+  box-shadow: inset 0 0 0 3px var(--paper-raised);
 }
 </style>

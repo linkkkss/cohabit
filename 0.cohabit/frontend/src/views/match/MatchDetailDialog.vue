@@ -9,11 +9,11 @@ import { apiErrorBody, apiErrorCode } from '@/api/client'
 import { fetchPublicUser, fetchQuestionnaire, type PublicUser, type Questionnaire } from '@/api/profiles'
 import type { MatchScore } from '@/api/matching'
 import { useAuthStore } from '@/stores/auth'
-import AvatarBadge from '@/components/common/AvatarBadge.vue'
 import NoticeBar from '@/components/common/NoticeBar.vue'
 import TagChips from '@/components/common/TagChips.vue'
 import DimCompare from '@/components/match/DimCompare.vue'
 import SecurityActions from '@/components/security/SecurityActions.vue'
+import ProfileCard from '@/components/fx/ProfileCard.vue'
 import { lastActiveText } from '@/components/connections/connectionFormat'
 
 /**
@@ -99,6 +99,33 @@ const riskChips = computed(() =>
   (props.match?.risks ?? []).filter((risk) => risk.code !== 'red_line'),
 )
 const activeText = computed(() => lastActiveText(props.match?.target.last_active_at ?? null))
+
+/** 镭射卡片上的几行字：卡片自带 name/title/handle/status 四行 */
+const cardTitle = computed(() => {
+  const target = props.match?.target
+  if (!target) return ''
+  return [target.major, target.grade ? `${target.grade} 级` : ''].filter(Boolean).join(' · ')
+})
+
+const cardHandle = computed(() => '')
+
+/* 卡片底部只有 ~75px 的余量，状态用最短的说法，完整说法在右侧那一行 */
+const cardStatus = computed(() =>
+  props.match ? `画像 ${props.match.target.completeness}%` : '',
+)
+
+const initial = computed(() => {
+  const name = props.match?.target.nickname ?? ''
+  return name ? [...name][0] ?? '' : ''
+})
+
+/** 卡片上的「发起邀请」直接把视线带到下面的邀请区，不重复提交 */
+function focusInvite(): void {
+  const section = dialogRef.value?.querySelector<HTMLElement>('.invite-section')
+  if (!section) return
+  section.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  section.querySelector<HTMLElement>('input[type="radio"]')?.focus({ preventScroll: true })
+}
 
 const promptItems = computed(() => {
   const user = publicUser.value
@@ -259,42 +286,64 @@ onMounted(() => {
     @close="onClose"
   >
     <div v-if="match" class="dialog-body">
-      <header class="dialog-head">
-        <AvatarBadge :name="match.target.nickname" size="lg" />
-        <div class="dialog-id">
-          <h2 id="match-dialog-title">{{ match.target.nickname }}</h2>
+      <h2 id="match-dialog-title" class="sr-only">{{ match.target.nickname }} 的画像</h2>
+
+      <div class="dialog-hero">
+        <div class="card-slot">
+        <ProfileCard
+          class="match-profile-card fx-card"
+          width="100%"
+          :name="match.target.nickname"
+          :title="cardTitle"
+          :handle="cardHandle"
+          :status="cardStatus"
+          status-color="var(--coral)"
+          contact-text="发起邀请"
+          theme="dark"
+          :radius="14"
+          :holo="0.9"
+          :glare="0.55"
+          :tilt-strength="11"
+          :parallax="7"
+          backdrop-color="#31220f"
+          frame-color="rgba(44, 30, 16, 0.86)"
+          @contact-click="focusInvite"
+        >
+          <template #overlay>
+            <span class="card-initial" aria-hidden="true">{{ initial }}</span>
+            <span class="card-score">
+              <strong>{{ match.score }}</strong>
+              <small>契合</small>
+            </span>
+          </template>
+        </ProfileCard>
+        </div>
+        <div class="dialog-hero-side">
           <p class="candidate-meta">{{ meta }}</p>
-          <p class="fine active-line">最近活跃：{{ activeText }}</p>
+          <p class="fine">最近活跃：{{ activeText }} · 画像完成度 {{ match.target.completeness }}%</p>
+          <p v-if="match.target.headline" class="headline">{{ match.target.headline }}</p>
+          <TagChips :tags="match.target.tags" empty-text="对方还没有选标签。" />
+          <p v-if="riskChips.length" class="risk-row">
+            <span v-for="risk in riskChips" :key="risk.code + risk.text" class="risk-chip">
+              {{ risk.text }}
+            </span>
+          </p>
+          <div class="dialog-security">
+            <SecurityActions
+              target-type="USER"
+              :target-id="targetUidNumber"
+              :target-name="match.target.nickname"
+              :block-uid="match.target.uid"
+              @reported="onReported"
+              @blocked="onBlocked"
+            />
+          </div>
         </div>
-        <div class="dialog-score">
-          <span class="score">{{ match.score }}</span>
-          <span class="fine">契合度</span>
-        </div>
-      </header>
-
-      <p v-if="match.target.headline" class="headline">{{ match.target.headline }}</p>
-      <TagChips :tags="match.target.tags" empty-text="对方还没有选标签。" />
-
-      <p v-if="riskChips.length" class="risk-row">
-        <span v-for="risk in riskChips" :key="risk.code + risk.text" class="risk-chip">
-          {{ risk.text }}
-        </span>
-      </p>
+      </div>
 
       <NoticeBar v-if="reportNotice" tone="info">
         {{ reportNotice }}
       </NoticeBar>
-
-      <div class="dialog-security">
-        <SecurityActions
-          target-type="USER"
-          :target-id="targetUidNumber"
-          :target-name="match.target.nickname"
-          :block-uid="match.target.uid"
-          @reported="onReported"
-          @blocked="onBlocked"
-        />
-      </div>
 
       <section class="dialog-section">
         <h3>为什么可能合拍</h3>
@@ -474,34 +523,93 @@ onMounted(() => {
   padding: 22px;
 }
 
-.dialog-head {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
+.dialog-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
 }
 
-.dialog-id {
+.card-slot {
+  width: min(300px, 100%);
+}
+
+.match-profile-card {
+  width: 100%;
+}
+
+.dialog-hero-side {
   display: grid;
-  flex: 1;
-  gap: 2px;
+  gap: 10px;
   min-width: 0;
+  padding-top: 4px;
 }
 
-.dialog-id h2 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 500;
+.dialog-hero-side .headline {
+  font-size: 18px;
+  line-height: 1.55;
 }
 
-.dialog-score {
+@media (max-width: 640px) {
+  .dialog-hero {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 14px;
+  }
+
+  .card-slot {
+    width: min(300px, 72vw);
+  }
+
+  .dialog-hero-side {
+    justify-items: stretch;
+    width: 100%;
+  }
+}
+
+/* 卡面上的首字与分数：跟着卡片的倾斜一起动 */
+.card-initial {
+  position: absolute;
+  inset: 0;
   display: grid;
-  justify-items: end;
-  gap: 2px;
+  place-items: center;
+  color: rgba(255, 236, 214, 0.14);
+  font-family: var(--font-serif);
+  font-size: 132px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transform: translate3d(var(--pc-shift-x, 0px), var(--pc-shift-y, 0px), 0);
+  user-select: none;
+  pointer-events: none;
 }
 
-.dialog-score .score {
+.card-score {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(22, 15, 8, 0.52);
+  color: #fff2df;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.card-score strong {
+  font-size: 22px;
+  font-weight: 600;
   line-height: 1;
+}
+
+.card-score small {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  opacity: 0.82;
 }
 
 .headline {
@@ -514,6 +622,7 @@ onMounted(() => {
 .dialog-security {
   display: flex;
   justify-content: flex-start;
+  margin-top: 2px;
 }
 
 .dialog-section {

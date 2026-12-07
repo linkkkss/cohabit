@@ -6,12 +6,20 @@
  * 菜单面板 ≤640px 改为 fixed 贴齐视口，复用 --shell-header-h / --shell-notice-h 定位。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import FlowingMenu from '@/components/fx/FlowingMenu.vue'
 import { apiErrorMessage } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+
+const menuItems = [
+  { to: '/profile', label: '我的画像', hint: '公开与私有' },
+  { to: '/settings', label: '设置', hint: '资料与联系' },
+  { to: '/rules', label: '规则说明', hint: '怎么算合规' },
+  { to: '/privacy', label: '隐私说明', hint: '谁能看到' },
+]
 
 const root = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
@@ -119,12 +127,7 @@ onBeforeUnmount(() => {
         <p class="user-panel-name">{{ displayName }}</p>
         <p v-if="uid" class="user-panel-uid">UID {{ uid }}</p>
       </div>
-      <nav class="user-panel-nav" aria-label="账户菜单">
-        <RouterLink class="user-panel-link" to="/profile">我的画像</RouterLink>
-        <RouterLink class="user-panel-link" to="/settings">设置</RouterLink>
-        <RouterLink class="user-panel-link" to="/rules">规则说明</RouterLink>
-        <RouterLink class="user-panel-link" to="/privacy">隐私说明</RouterLink>
-      </nav>
+      <FlowingMenu class="user-panel-nav" :items="menuItems" aria-label="账户菜单" />
       <div class="user-panel-foot">
         <p v-if="signOutError" class="user-panel-error" role="alert">{{ signOutError }}</p>
         <button type="button" class="user-panel-signout" :disabled="signingOut" @click="signOut">

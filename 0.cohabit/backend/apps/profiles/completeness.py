@@ -96,11 +96,18 @@ def _tags_section_score(tags: list[Any]) -> int:
 
 
 def _prompts_section_score(prompts: dict[str, Any]) -> int:
-    if not MIN_PROMPTS_FOR_COMPLETENESS <= len(prompts) <= 3:
+    """每段 5 分，满 MIN_PROMPTS 段拿满；多填不掉分，写超长/超行数则该段不计。
+
+    之前是「不满 2 段直接 0 分」——填了一整段却毫无进度，用户会以为没保存。
+    """
+    if len(prompts) > 3:
         return 0
-    if any(key not in PROMPT_MAP or not prompt_is_valid(value) for key, value in prompts.items()):
-        return 0
-    return PROMPT_SECTION_MAX
+    valid = 0
+    for key, value in prompts.items():
+        if key not in PROMPT_MAP or not prompt_is_valid(value):
+            return 0
+        valid += 1
+    return round(PROMPT_SECTION_MAX * min(valid, MIN_PROMPTS_FOR_COMPLETENESS) / MIN_PROMPTS_FOR_COMPLETENESS)
 
 
 def completeness_breakdown(

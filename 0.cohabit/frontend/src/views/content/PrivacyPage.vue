@@ -31,9 +31,7 @@ const CONTACT_LEVELS = [
       <div>
         <p class="eyebrow">Privacy</p>
         <h1>隐私说明</h1>
-        <p class="lede">
-          我们只收集组寝需要的信息：你是谁、你的生活习惯、你们怎么联系。联系方式默认不公开，只在双方同意后出现。
-        </p>
+        <p class="lede">只收集组寝需要的信息；联系方式默认不公开，双方同意后才出现。</p>
       </div>
     </header>
 

@@ -59,7 +59,7 @@ def test_seed_creates_exactly_two_complete_demo_accounts():
     users = list(User.objects.order_by("email"))
     for index, user in enumerate(users, start=1):
         assert user.email == DEMO_EMAILS[index - 1]
-        assert user.nickname == f"化工审核{'AB'[index - 1]}"
+        assert user.nickname == ("林知夏", "周予安")[index - 1]
         assert user.gender == User.Gender.FEMALE
         assert user.grade == GRADE_2026
         assert user.college == college.name

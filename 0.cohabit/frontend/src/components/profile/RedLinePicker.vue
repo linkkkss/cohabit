@@ -38,7 +38,11 @@ function onConfirm(event: Event): void {
   <div class="redline">
     <ul class="redline-list">
       <li v-for="option in options" :key="option.id">
-        <label class="redline-item" :class="{ 'redline-checked': modelValue.includes(option.id) }">
+        <label
+          class="redline-item"
+          :class="{ 'redline-checked': modelValue.includes(option.id) }"
+          @click.prevent="toggle(option.id)"
+        >
           <input
             class="redline-input"
             type="checkbox"

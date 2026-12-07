@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import FoldText from '@/components/fx/FoldText.vue'
+import Magnet from '@/components/fx/Magnet.vue'
+import ScrollFloat from '@/components/fx/ScrollFloat.vue'
+import ShinyText from '@/components/fx/ShinyText.vue'
+import SpecularButton from '@/components/fx/SpecularButton.vue'
 
 const steps = [
   {
@@ -26,12 +31,17 @@ const steps = [
       <div class="container hero-grid">
         <div>
           <p class="eyebrow">Cohabit · 校园组寝</p>
-          <h1 class="display">先聊清楚，<br /><em>再住一起。</em></h1>
+          <h1 class="display">
+            <ScrollFloat text="先聊清楚，" :distance="120" :stretch="1.55" :stagger="0.045" />
+            <em><ScrollFloat text="再住一起。" :distance="120" :stretch="1.55" :stagger="0.045" /></em>
+          </h1>
           <p class="lede">
             室友不是随机分配。用一份认真的画像，找到作息合拍、边界清楚的人；在交换联系方式之前，先把不能妥协的事讲明白。
           </p>
           <div class="hero-actions">
-            <RouterLink class="btn btn-primary" to="/onboarding">开始完善画像</RouterLink>
+            <Magnet :padding="72" :strength="2.4" :max-offset="10">
+              <SpecularButton to="/onboarding" size="lg" :radius="4" :thickness="1.6">开始完善画像</SpecularButton>
+            </Magnet>
             <RouterLink class="btn btn-ghost" to="/plaza">先看看广场</RouterLink>
           </div>
           <p class="fine">仅限同学院、同性别；不采集真实姓名；联系方式在双方同意后可见。</p>
@@ -88,7 +98,16 @@ const steps = [
       <div class="section-head">
         <div>
           <p class="eyebrow">How it works</p>
-          <h2>三步，把“合不合”说清楚</h2>
+          <h2>
+            <FoldText
+              text="三步，把“合不合”说清楚"
+              trigger="view"
+              :angle="88"
+              :stagger="0.028"
+              :duration="0.6"
+              hinge="top"
+            />
+          </h2>
         </div>
         <p class="fine" style="max-width: 260px">每一步都可以退出；不制造“必须成”的压力。</p>
       </div>
@@ -103,7 +122,14 @@ const steps = [
 
     <section class="section-tight container">
       <blockquote class="quote">
-        “先把不能接受的说出来，比住进去以后互相忍着更体面。”
+        <ShinyText
+          text="“先把不能接受的说出来，比住进去以后互相忍着更体面。”"
+          :speed="5.2"
+          :angle="104"
+          :shine-width="26"
+          shine-color="var(--coral-dark)"
+          :delay="0.4"
+        />
       </blockquote>
     </section>
   </div>

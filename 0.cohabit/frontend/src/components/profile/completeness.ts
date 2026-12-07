@@ -6,7 +6,6 @@
  * 保存成功后与接口返回的 `completeness` 一致；若哪天规则变了，以接口数字为准。
  */
 import {
-  MAX_PROMPTS,
   MAX_TAGS,
   MIN_PROMPTS,
   MIN_TAGS,
@@ -34,7 +33,10 @@ export interface CompletenessReport {
   missing: string[]
 }
 
-const GRADE_RANGE = [1, 5] as const
+/** 与服务端 `apps/accounts/models.py` 的 `GRADE_2026` 保持一致；2026 级才是合法年级。 */
+const GRADE_2026 = 2026
+/** 自述区满分，与服务端 `PROMPT_SECTION_MAX` 一致。 */
+const PROMPT_SECTION_MAX = 10
 
 function hasText(value: string | null | undefined): boolean {
   return typeof value === 'string' && value.trim() !== ''
@@ -55,7 +57,7 @@ function basicScore(basic: BasicProfile): { score: number; missing: string[] } {
     missing.push('性别')
   }
   const grade = basic.grade
-  if (typeof grade === 'number' && grade >= GRADE_RANGE[0] && grade <= GRADE_RANGE[1]) {
+  if (grade === GRADE_2026) {
     score += 4
   } else {
     missing.push('年级')
@@ -116,7 +118,10 @@ export function buildCompletenessReport(
     }
     return promptIsValid(value, promptMaxLengths.get(key) ?? PROMPT_MAX_LENGTH)
   }).length
-  const promptsOk = promptsFilled >= MIN_PROMPTS && promptsFilled <= MAX_PROMPTS
+  // 每段 5 分，填满 MIN_PROMPTS 段拿满 10 分；多填不额外加分，也不清零
+  const promptsScore = Math.round(
+    (PROMPT_SECTION_MAX * Math.min(promptsFilled, MIN_PROMPTS)) / MIN_PROMPTS,
+  )
 
   const sections: SectionScore[] = [
     {
@@ -157,9 +162,12 @@ export function buildCompletenessReport(
     {
       key: 'prompts',
       label: '自述',
-      score: promptsOk ? 10 : 0,
-      max: 10,
-      hint: promptsOk ? '' : `填 ${MIN_PROMPTS}–${MAX_PROMPTS} 题（已填 ${promptsFilled}）`,
+      score: promptsScore,
+      max: PROMPT_SECTION_MAX,
+      hint:
+        promptsFilled >= MIN_PROMPTS
+          ? ''
+          : `每填 1 题得 5 分（已填 ${promptsFilled}，满 ${MIN_PROMPTS} 题拿满 ${PROMPT_SECTION_MAX} 分）`,
     },
   ]
 
@@ -186,8 +194,8 @@ export function buildCompletenessReport(
   if (!tagsOk) {
     missing.push('标签数量不达标')
   }
-  if (!promptsOk) {
-    missing.push('自述不足 2 题')
+  if (promptsFilled < MIN_PROMPTS) {
+    missing.push(`自述还差 ${MIN_PROMPTS - promptsFilled} 题`)
   }
 
   return {

@@ -1,27 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #fffefd;
-  --color-ink: #191919;
-  --color-line: #ccccc8;
-  --color-coral: #f0603c;
-  --color-sand: #f3eee6;
-  --color-muted: #6f6b66;
-  --font-serif: "Newsreader", "Noto Serif SC", "Songti SC", serif;
+  --color-paper: #fffaf1;
+  --color-paper-deep: #f8e7cf;
+  --color-ink: #363636;
+  --color-line: #e3cdae;
+  --color-coral: #ff8a00;
+  --color-coral-soft: #ffe4c2;
+  --color-sand: #f7e4c8;
+  --color-muted: #6f6252;
+  --font-display: "Space Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: var(--font-display);
   --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 :root {
-  --paper: #fffefd;
-  --ink: #191919;
-  --line: #ccccc8;
-  --coral: #f0603c;
-  --coral-dark: #d94e2c;
-  --sand: #f3eee6;
-  --sand-deep: #e9e0d3;
-  --muted: #6f6b66;
-  --font-serif: "Newsreader", "Noto Serif SC", "Songti SC", serif;
+  /* 包豪斯 / 爱马仕橙：奶油纸、深墨、橙，硬描边 + 硬投影 */
+  --paper: #fffaf1;
+  --paper-raised: #fffaf1;
+  --paper-deep: #f8e7cf;
+  --ink: #363636;
+  --ink-soft: #4b4b4b;
+  --line: #e3cdae;
+  --line-soft: #f2e3cb;
+  --line-strong: #cdb28c;
+  --coral: #ff8a00;
+  --coral-dark: #a85a00;
+  /* 大字（≥24px）用的橙：亮橙在奶油底上只有 2.27:1，这个到 3.34:1 */
+  --coral-display: #d46600;
+  --coral-soft: #ffe4c2;
+  --amber: #ffb45e;
+  --amber-soft: #fff0da;
+  --sand: #f7e4c8;
+  --sand-deep: #ebd2ae;
+  --muted: #6f6252;
+  --font-display: "Space Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 旧代码里的 serif 一律指向展示字体，排版随主题整体切换 */
+  --font-serif: var(--font-display);
   --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 包豪斯：硬边、硬投影、2px 墨线 */
+  --bd: 2px solid var(--ink);
+  --hard: 6px 6px 0 var(--ink);
+  --hard-sm: 4px 4px 0 var(--ink);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   /* 外壳占位：头部高度由 AppShell 实测覆盖；离线横条出现时由 NetworkNotice 撑高。 */
   --shell-header-h: 72px;
   --shell-notice-h: 0px;
@@ -123,7 +146,7 @@ button {
 }
 
 .display em {
-  color: var(--coral);
+  color: var(--coral-display);
   font-style: italic;
 }
 

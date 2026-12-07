@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { TagOption } from '@/api/profiles'
 import type { MajorOption } from '@/api/catalog'
 import CatalogCombobox from '@/components/catalog/CatalogCombobox.vue'
@@ -56,6 +56,29 @@ function toggleTag(name: string): void {
 
 const groupedTags = computed(() => groupTagOptions(props.tagOptions))
 
+/** 筛选默认收起，首屏要留位置给漂流墙。 */
+const open = ref(false)
+
+const capacityLabel = computed(() =>
+  props.modelValue.capacity ? `${props.modelValue.capacity} 人寝` : '不限容量',
+)
+
+const majorLabel = computed(
+  () =>
+    props.majorOptions.find((item) => item.code === props.modelValue.majorCode)?.name ??
+    '全部专业',
+)
+
+function submit(): void {
+  open.value = false
+  emit('submit')
+}
+
+function doReset(): void {
+  open.value = false
+  emit('reset')
+}
+
 const activeCount = computed(
   () =>
     (props.modelValue.majorCode ? 1 : 0) +
@@ -65,9 +88,26 @@ const activeCount = computed(
 </script>
 
 <template>
-  <form class="room-filters" @submit.prevent="emit('submit')">
-    <p class="fine scope">范围：{{ college || '本学院' }} · 同性别 · 招募中且有空位</p>
+  <form class="room-filters" :class="{ 'is-open': open }" @submit.prevent="submit">
+    <div class="rf-bar">
+      <span class="rf-scope">{{ college || '本学院' }} · 同性别 · 招募中</span>
+      <span class="rf-divider" aria-hidden="true"></span>
+      <p class="rf-current">
+        {{ capacityLabel }} · {{ majorLabel }}
+        <template v-if="modelValue.tags.length"> · {{ modelValue.tags.length }} 个标签</template>
+      </p>
+      <button
+        type="button"
+        class="btn btn-small btn-ghost rf-toggle"
+        aria-controls="room-filter-body"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        筛选<span v-if="activeCount" class="rf-badge">{{ activeCount }}</span>
+      </button>
+    </div>
 
+    <div v-show="open" id="room-filter-body" class="rf-body">
     <div class="filter-group">
       <span class="eyebrow">容量</span>
       <div class="chip-row">
@@ -102,12 +142,12 @@ const activeCount = computed(
         :model-value="modelValue.majorCode"
         :options="majorOptions"
         :disabled="!majorOptions.length"
-        placeholder="全部专业（可按代码或名称检索）"
+        placeholder="全部专业（代码 / 名称）"
         empty-text="没有匹配的专业"
         @update:model-value="setMajorCode"
       />
       <p v-if="!majorOptions.length" class="fine">
-        专业目录暂不可用，当前显示全部专业。
+        目录暂不可用，显示全部专业。
       </p>
     </div>
 
@@ -146,10 +186,11 @@ const activeCount = computed(
         type="button"
         class="btn btn-ghost btn-small"
         :disabled="busy || activeCount === 0"
-        @click="emit('reset')"
+        @click="doReset"
       >
         清除筛选
       </button>
+    </div>
     </div>
   </form>
 </template>
@@ -157,16 +198,62 @@ const activeCount = computed(
 <style scoped>
 .room-filters {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 20px;
+  padding: 14px 18px;
   background: var(--paper);
 }
 
-.scope {
-  margin: 0;
+/* 收起时只有这一条：范围 + 当前条件 + 展开按钮 */
+.rf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rf-scope {
+  font-size: 12px;
   color: var(--muted);
+}
+
+.rf-divider {
+  width: 1.5px;
+  height: 14px;
+  background: var(--line-strong);
+}
+
+.rf-current {
+  margin: 0 auto 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rf-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rf-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--coral-dark);
+  color: var(--paper-raised);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.rf-body {
+  display: grid;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line);
 }
 
 .filter-group {

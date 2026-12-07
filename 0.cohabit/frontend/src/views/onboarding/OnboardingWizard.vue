@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '@/api/client'
 import {
@@ -32,6 +32,7 @@ import TagPicker from '@/components/profile/TagPicker.vue'
 import { buildCompletenessReport } from '@/components/profile/completeness'
 import StateBlock from '@/components/common/StateBlock.vue'
 import NoticeBar from '@/components/common/NoticeBar.vue'
+import Stepper from '@/components/fx/Stepper.vue'
 
 /**
  * 问卷向导（docs/05 §7.2 /onboarding）：4 步、可分段保存、完成度常驻。
@@ -78,6 +79,25 @@ const step = ref(readStep())
 const saving = ref(false)
 const savedNotice = ref('')
 const banner = ref('')
+/** 保存被拦时，把第一个出错的题目滚进视野并聚焦，避免用户对着顶部横幅猜哪里错了。 */
+function focusFirstIssue(): void {
+  nextTick(() => {
+    const el = document.querySelector<HTMLElement>('.field-error, [aria-invalid="true"]')
+    if (!el) {
+      return
+    }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+      el.focus({ preventScroll: true })
+    } else {
+      el.closest('label')?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true })
+    }
+  })
+}
+
+function focusFirstIssueClear(): void {
+  /* 清理上一轮留在 URL / DOM 上的定位状态，占位保证与 focusFirstIssue 对称。 */
+}
 const clientIssues = ref<Record<string, string>>({})
 const serverIssues = ref<Record<string, ProfileFieldIssue>>({})
 
@@ -178,12 +198,15 @@ function errorOf(key: string): string {
   return clientIssues.value[key] ?? issueText(serverIssues.value, key)
 }
 
+/** 词库里已经没有的标签（词库改过版）会让保存永远 400，加载时先剔除掉。 */
+const knownTags = computed(() => new Set(questionnaireView.value.tags.map((tag) => tag.name)))
+
 function applyProfile(next: Profile): void {
   draft.hard = { ...next.hard_answers }
   draft.soft = { ...next.soft_answers }
   draft.red = [...next.red_lines]
   draft.confirmed = next.red_lines_confirmed
-  draft.tags = [...next.tags]
+  draft.tags = next.tags.filter((tag) => knownTags.value.size === 0 || knownTags.value.has(tag))
   draft.prompts = { ...next.prompts }
 }
 
@@ -280,6 +303,7 @@ async function saveStep(): Promise<void> {
     return
   }
   banner.value = ''
+  focusFirstIssueClear()
 
   // 第 1 步没有可写字段（基本资料只读），直接进入下一步。
   if (step.value === 1) {
@@ -290,7 +314,13 @@ async function saveStep(): Promise<void> {
   const result = buildPatch(step.value)
   clientIssues.value = result.issues
   if (result.blocked || !result.patch) {
-    banner.value = '还有题目需要调整，改完再保存。'
+    // 把「哪一题不对」直接写进横幅，并把第一个出错的地方滚进视野 ——
+    // 否则错误提示在长表单下面，用户只看到一个「还有题目需要调整」，不知道该改哪
+    const reasons = Object.values(result.issues)
+    banner.value = reasons.length
+      ? `${reasons.slice(0, 2).join(' ')}${reasons.length > 2 ? ` 等 ${reasons.length} 处需要修改。` : ''}`
+      : '还有题目需要调整，改完再保存。'
+    focusFirstIssue()
     return
   }
 
@@ -335,9 +365,7 @@ onMounted(load)
     <header class="wizard-head">
       <p class="eyebrow">问卷 {{ questionnaireView.version }}</p>
       <h1 class="display">把你的“住法”说清楚</h1>
-      <p class="lede">
-        四步填完就能开始匹配。每一步都会单独保存，中途离开不会丢已保存的内容。
-      </p>
+      <p class="lede">四步填完即可开始匹配；每一步单独保存，中途离开不会丢。</p>
     </header>
 
     <StateBlock
@@ -376,23 +404,7 @@ onMounted(load)
         </p>
       </div>
 
-      <ol class="wizard-steps">
-        <li v-for="(item, index) in STEPS" :key="item.key">
-          <button
-            type="button"
-            class="wizard-step"
-            :class="{ 'wizard-step-active': step === index + 1 }"
-            :aria-current="step === index + 1 ? 'step' : undefined"
-            @click="step = index + 1"
-          >
-            <span class="wizard-step-index">{{ index + 1 }}</span>
-            <span class="wizard-step-text">
-              <strong>{{ item.title }}</strong>
-              <span class="fine">{{ item.summary }}</span>
-            </span>
-          </button>
-        </li>
-      </ol>
+      <Stepper :steps="STEPS" :current="step" @select="step = $event" />
 
       <NoticeBar v-if="banner" tone="error" title="还没有保存">{{ banner }}</NoticeBar>
       <NoticeBar v-else-if="localIssueCount" tone="warn">
@@ -405,9 +417,7 @@ onMounted(load)
           <h2 class="wizard-title">{{ currentStep.title }}</h2>
 
           <div v-if="step === 1" class="stack">
-            <p class="fine">
-              这些是注册时填写的公开资料。当前版本暂不支持在问卷里修改昵称/学院/专业；如需变更请联系管理员。
-            </p>
+            <p class="fine">昵称、学院与专业来自注册信息，此处不可修改；如需变更请联系管理员。</p>
             <dl class="basic-grid">
               <div class="basic-row">
                 <dt>昵称</dt>
@@ -440,7 +450,12 @@ onMounted(load)
               11 个硬指标决定六维里的基础分。可以分次填，全部答完才拿满 20 分。
             </p>
             <section v-for="group in hardGroups" :key="group.group" class="question-group">
-              <h3 class="question-group-title">{{ group.group }}</h3>
+                            <h3
+                v-if="group.group !== currentStep.title"
+                class="question-group-title"
+              >
+                {{ group.group }}
+              </h3>
               <HardQuestionField
                 v-for="question in group.questions"
                 :key="question.key"
@@ -502,8 +517,10 @@ onMounted(load)
             <section class="question-group">
               <h3 class="question-group-title">自述</h3>
               <p class="fine">
-                从下面 {{ questionnaireView.prompts.length }} 题里挑 {{ MIN_PROMPTS }}–{{ MAX_PROMPTS }} 题写，会被公开展示。
+                从下面 {{ questionnaireView.prompts.length }} 题里挑 {{ MIN_PROMPTS }}–{{ MAX_PROMPTS }} 题写，会被公开展示；
+                每写 1 题画像就加 5 分，写满 {{ MIN_PROMPTS }} 题拿满 10 分。
               </p>
+              <p v-if="errorOf('prompts')" class="field-error">{{ errorOf('prompts') }}</p>
               <PromptEditor
                 :questions="questionnaireView.prompts"
                 :model-value="draft.prompts"
@@ -524,7 +541,11 @@ onMounted(load)
         </div>
       </form>
 
-      <CompletenessPanel class="wizard-report" :report="report" />
+      <!-- 顶部已经有一条完成度，这里默认收起，避免同一份数字出现两遍 -->
+      <details class="wizard-report-more">
+        <summary>查看完成度明细（六个维度各差多少）</summary>
+        <CompletenessPanel class="wizard-report" :report="report" />
+      </details>
     </template>
   </section>
 </template>
@@ -532,6 +553,50 @@ onMounted(load)
 <style scoped>
 .wizard {
   padding-bottom: 40px;
+}
+
+.wizard-report-more {
+  margin-top: 18px;
+}
+
+.wizard-report-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wizard-report-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 自带的三角被 list-style: none 去掉了，这里补一个会转的方块箭头 */
+.wizard-report-more > summary::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 160ms ease;
+}
+
+.wizard-report-more[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.wizard-report-more > summary:hover {
+  color: var(--ink);
+}
+
+.wizard-report-more[open] > summary {
+  margin-bottom: 12px;
+  color: var(--ink);
 }
 
 .wizard-head {
@@ -551,6 +616,12 @@ onMounted(load)
   display: grid;
   gap: 8px;
   margin-bottom: 20px;
+  /* .card 本身不带内边距，这里必须自己给，否则文字贴着 2px 边框 */
+  padding: 14px 20px 12px;
+}
+
+.wizard-body {
+  padding: 22px 24px 24px;
 }
 
 .wizard-status-head {

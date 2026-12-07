@@ -39,7 +39,7 @@ const OWN_MAJORS = MAJOR_OPTIONS.filter((major) => major.college_code === '09')
 
 function mountPage() {
   return mount(MatchPage, {
-    global: { stubs: { MatchCard: true, MatchDetailDialog: true } },
+    global: { stubs: { ProfileCarousel: true, MatchDetailDialog: true } },
     attachTo: document.body,
   })
 }

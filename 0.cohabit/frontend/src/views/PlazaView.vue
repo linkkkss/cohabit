@@ -13,10 +13,7 @@ import RoomSquare from '@/components/rooms/RoomSquare.vue'
       <div>
         <p class="eyebrow">Plaza</p>
         <h1>寝室广场</h1>
-        <p>
-          同学院、同性别、还在招募的寝室。点开看看成员和标签，觉得合适再在组寝请求里申请——
-          组寝要双方确认，广场这里不直接加入。
-        </p>
+        <p>只展示同学院、同性别、仍在招募的寝室；点开一块看这间寝室的情况。</p>
       </div>
     </header>
 

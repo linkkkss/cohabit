@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import NoticeBar from '@/components/common/NoticeBar.vue'
-import { MIN_PROMPTS, type PromptQuestion } from '@/api/profiles'
+import { MAX_PROMPTS, MIN_PROMPTS, type PromptQuestion } from '@/api/profiles'
 
 /**
  * 自述 Prompt 编辑（docs/03 §7）：6 题里填 2–3 题，每题 ≤120 字、≤3 行。
@@ -41,8 +41,16 @@ function errorOf(key: string): string {
 
 <template>
   <div class="prompts">
-    <p class="prompts-count" :class="{ 'prompts-count-warn': filledCount < MIN_PROMPTS }">
-      已填 {{ filledCount }} / {{ questions.length }} 题，至少填 {{ MIN_PROMPTS }} 题
+    <p
+      class="prompts-count"
+      :class="{ 'prompts-count-warn': filledCount < MIN_PROMPTS || filledCount > MAX_PROMPTS }"
+    >
+      <template v-if="filledCount > MAX_PROMPTS">
+        已填 {{ filledCount }} 题，超出上限 —— 最多保存 {{ MAX_PROMPTS }} 题，请删掉多余的
+      </template>
+      <template v-else>
+        已填 {{ filledCount }} / {{ questions.length }} 题，至少填 {{ MIN_PROMPTS }} 题、最多 {{ MAX_PROMPTS }} 题
+      </template>
     </p>
 
     <NoticeBar tone="warn">

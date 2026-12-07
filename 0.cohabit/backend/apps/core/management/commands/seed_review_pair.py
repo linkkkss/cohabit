@@ -36,12 +36,12 @@ PROMPTS = {
 ACCOUNTS = (
     {
         "email": "demo_hg_01@stu.edu.cn",
-        "nickname": "化工审核A",
+        "nickname": "林知夏",
         "qq": "10000001",
     },
     {
         "email": "demo_hg_02@stu.edu.cn",
-        "nickname": "化工审核B",
+        "nickname": "周予安",
         "qq": "10000002",
     },
 )

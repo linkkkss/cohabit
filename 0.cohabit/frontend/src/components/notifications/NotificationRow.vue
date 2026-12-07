@@ -110,7 +110,7 @@ function onOpen(): void {
 
 .notification-kind {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -132,7 +132,7 @@ function onOpen(): void {
 
 .notification-time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .notification-dot {

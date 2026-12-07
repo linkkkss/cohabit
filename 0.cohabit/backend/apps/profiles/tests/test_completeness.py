@@ -124,7 +124,8 @@ def test_tags_need_three_and_valid():
     assert invalid == 90
 
 
-def test_prompts_need_two_and_valid():
+def test_prompts_give_partial_credit():
+    """填 1 段给 5 分（满 2 段才拿满 10 分），不再「不满 2 段直接 0 分」。"""
     one = compute_completeness(
         make_user(),
         full_hard(),
@@ -133,7 +134,7 @@ def test_prompts_need_two_and_valid():
         full_tags(),
         full_prompts(1),
     )
-    assert one == 90
+    assert one == 95
 
 
 def test_hard_answer_is_valid():

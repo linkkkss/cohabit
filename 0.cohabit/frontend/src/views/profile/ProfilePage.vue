@@ -2,8 +2,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiErrorMessage } from '@/api/client'
 import {
-  DIM_LABELS,
-  DIM_KEYS,
   fetchProfile,
   fetchQuestionnaire,
   type BasicProfile,
@@ -124,14 +122,6 @@ const softAnswers = computed(() => {
     .filter((item): item is { key: string; title: string; value: number } => item !== null)
 })
 
-const dimSummary = computed(() => {
-  const current = profile.value
-  if (!current) {
-    return ''
-  }
-  return DIM_KEYS.map((key) => `${DIM_LABELS[key]} ${current.dims[key]}`).join(' · ')
-})
-
 async function load(): Promise<void> {
   status.value = 'loading'
   loadError.value = ''
@@ -184,7 +174,6 @@ onMounted(load)
           <h2 class="profile-title">六维画像</h2>
           <p class="fine">分数 0–100，只用于匹配计算，不会显示给其他人。</p>
           <DimBars :dims="profile.dims" />
-          <p class="fine profile-dims-line">{{ dimSummary }}</p>
         </section>
       </div>
 
@@ -222,7 +211,7 @@ onMounted(load)
             <li v-for="label in redLineLabels" :key="label">{{ label }}</li>
           </ul>
           <p class="fine">
-            {{ profile.red_lines_confirmed ? '已确认红线。' : '红线还未确认，暂不计入完成度。' }}
+            {{ profile.red_lines_confirmed ? '已确认' : '还没确认，暂不计入完成度' }}
           </p>
         </div>
 

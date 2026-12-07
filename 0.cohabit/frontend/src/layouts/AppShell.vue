@@ -10,6 +10,9 @@
  */
 import { computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
+import DockNav from '@/components/fx/DockNav.vue'
+import GradualBlur from '@/components/fx/GradualBlur.vue'
+import PillNav from '@/components/fx/PillNav.vue'
 import NotificationBell from '@/components/notifications/NotificationBell.vue'
 import NetworkNotice from '@/components/shell/NetworkNotice.vue'
 import UserMenu from '@/components/shell/UserMenu.vue'
@@ -25,6 +28,21 @@ const navItems = [
   { to: '/connections', label: '请求' },
   { to: '/rooms', label: '寝室' },
 ] as const
+
+const pillItems = computed(() =>
+  navItems.map((item) => ({
+    to: item.to,
+    label: item.label,
+    badge: item.to === '/connections' ? auth.unreadCount : 0,
+  })),
+)
+
+const dockItems = computed(() => [
+  { to: '/plaza', label: '广场', icon: 'plaza' },
+  { to: '/match', label: '匹配', icon: 'match' },
+  { to: '/connections', label: '请求', icon: 'requests', badge: auth.unreadCount },
+  { to: '/rooms', label: '寝室', icon: 'rooms' },
+])
 
 const isDev = import.meta.env.DEV
 const headerRef = ref<HTMLElement | null>(null)
@@ -103,6 +121,22 @@ function goHome() {
 /* ---------------- 头部高度实测 ---------------- */
 let headerObserver: ResizeObserver | null = null
 
+/**
+ * 滚动条宽度实测。
+ * 满幅区域用 `width: 100vw` 时，100vw 把滚动条也算进去了，
+ * 桌面端会因此多出 15px 的横向滚动条。这里量出来给 CSS 减掉。
+ */
+function syncScrollbarWidth() {
+  const width = window.innerWidth - document.documentElement.clientWidth
+  document.documentElement.style.setProperty('--shell-scrollbar-w', `${Math.max(0, width)}px`)
+}
+
+/**
+ * 首屏可能还不需要滚动条（量到 0），内容加载完才出现。
+ * 所以文档尺寸一变就重量一次，别只在 resize 时量。
+ */
+let docObserver: ResizeObserver | null = null
+
 function syncHeaderHeight() {
   const el = headerRef.value
   if (!el) return
@@ -132,19 +166,30 @@ const footerYear = computed(() => new Date().getFullYear())
 
 onMounted(() => {
   syncHeaderHeight()
+  syncScrollbarWidth()
+  requestAnimationFrame(syncScrollbarWidth)
+  if (typeof ResizeObserver !== 'undefined') {
+    docObserver = new ResizeObserver(syncScrollbarWidth)
+    docObserver.observe(document.documentElement)
+  }
   if (typeof ResizeObserver !== 'undefined' && headerRef.value) {
     headerObserver = new ResizeObserver(syncHeaderHeight)
     headerObserver.observe(headerRef.value)
   }
   window.addEventListener('resize', syncHeaderHeight)
+  window.addEventListener('resize', syncScrollbarWidth)
 })
 
 onBeforeUnmount(() => {
+  docObserver?.disconnect()
+  docObserver = null
   headerObserver?.disconnect()
   headerObserver = null
   window.removeEventListener('resize', syncHeaderHeight)
+  window.removeEventListener('resize', syncScrollbarWidth)
   clearRevealTimer()
   document.documentElement.style.removeProperty('--shell-header-h')
+  document.documentElement.style.removeProperty('--shell-scrollbar-w')
 })
 </script>
 
@@ -161,18 +206,7 @@ onBeforeUnmount(() => {
           <span class="brand-name">Cohabit</span>
         </RouterLink>
 
-        <nav class="primary-nav" aria-label="主导航">
-          <RouterLink v-for="item in navItems" :key="item.to" class="nav-link" :to="item.to">
-            <span>{{ item.label }}</span>
-            <span
-              v-if="item.to === '/connections' && auth.unreadCount > 0"
-              class="nav-badge"
-              :aria-label="`${auth.unreadCount} 条未读`"
-            >
-              {{ auth.unreadCount > 9 ? '9+' : auth.unreadCount }}
-            </span>
-          </RouterLink>
-        </nav>
+        <PillNav class="primary-nav" :items="pillItems" />
 
         <div class="header-actions">
           <template v-if="auth.isAuthenticated">
@@ -232,6 +266,11 @@ onBeforeUnmount(() => {
         <span>本服务仅用于校内舍友匹配，请勿用于其他用途。</span>
       </div>
     </footer>
+
+    <!-- 窄屏底部停靠栏：替掉头部导航，指针靠近时图标依次放大。 -->
+    <DockNav class="shell-dock" :items="dockItems" />
+    <!-- 贴底的渐隐模糊：滚动到底部时自动淡出，不挡页脚。 -->
+    <GradualBlur class="shell-blur" position="bottom" height="3.6rem" :strength="0.9" :layers="6" />
   </div>
 </template>
 
@@ -337,7 +376,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--coral);
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 

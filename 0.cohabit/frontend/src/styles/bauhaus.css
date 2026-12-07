@@ -1,0 +1,1064 @@
+/* ------------------------------------------------------------------
+   包豪斯主题层（概念稿视觉落地）
+   目标：把 ui-concept 的「奶油纸 + 深墨 2px 硬边 + 爱马仕橙 + 硬投影」
+   套到正式前端的全部页面，不改任何结构与交互。
+
+   为什么用 #app 前缀：各组件用 <style scoped>，选择器带 [data-v-xxx]
+   属性，特异性 0,2,0；这里用 id 前缀（1,1,0）稳定压过它们，同时
+   不必修改 50 个 SFC。Teleport 到 body 的弹层用 body:has(#app) 兜住。
+------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------- 纸面 */
+html {
+  background: #fff2df;
+}
+
+body {
+  background-color: #fff2df;
+  /* 包豪斯网格纸：56px 细线打格，代替柔和光晕 */
+  background-image:
+    linear-gradient(90deg, rgba(54, 54, 54, 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(54, 54, 54, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-attachment: fixed;
+  color: var(--ink);
+}
+
+#app {
+  min-height: 100vh;
+  background: transparent;
+}
+
+::selection {
+  background: var(--coral-soft);
+  color: var(--ink);
+}
+
+* {
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ---------------------------------------------------------------- 排版 */
+#app :is(h1, h2, h3, h4),
+body:has(#app) dialog :is(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+#app .eyebrow,
+body:has(#app) .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  padding: 5px 9px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  line-height: 1.1;
+  box-shadow: 2px 2px 0 rgba(54, 54, 54, 0.14);
+}
+
+#app .display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 0.96;
+}
+
+#app .display em {
+  color: var(--coral-display);
+  font-style: normal;
+}
+
+#app .section-head h2,
+#app .page-head h1,
+#app .auth-card h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+#app .lede {
+  color: var(--muted);
+}
+
+#app .fine,
+#app .muted {
+  color: var(--muted);
+}
+
+#app a:not(.btn):not(.nav-link):not(.chip):not(.tab):not(.brand) {
+  text-underline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- 按钮 */
+#app .btn {
+  border: var(--bd);
+  border-radius: 2px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: var(--hard-sm);
+  transition:
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+
+#app .btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--hard);
+}
+
+#app .btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+  transition-duration: 90ms;
+}
+
+#app .btn:disabled {
+  box-shadow: none;
+  transform: none;
+  opacity: 0.5;
+}
+
+#app .btn-primary {
+  background: var(--coral);
+  color: #2b1b08;
+}
+
+#app .btn-primary:hover {
+  background: var(--amber);
+}
+
+#app .btn-dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+#app .btn-dark:hover {
+  background: var(--ink-soft);
+}
+
+#app .btn-ghost {
+  border-color: var(--ink);
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+
+#app .btn-ghost:hover {
+  background: var(--paper-raised);
+}
+
+#app .link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+#app .link-button:hover {
+  color: var(--coral-dark);
+}
+
+#app .skip-link {
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------------------------------------------------------------- 卡片 */
+#app .card,
+#app .panel {
+  border: var(--bd);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+#app .panel {
+  padding: 22px;
+}
+
+/* 组件内部的「面」：统一 2px 墨边 + 4px 直角 + 轻硬投影 */
+#app .aside-card,
+#app .detail-card,
+#app .bell-panel,
+#app .contact-panel,
+#app .dialog-panel,
+#app .edit-panel,
+#app .match-dialog,
+#app .report-dialog,
+#app .public-card,
+#app .room-filters,
+#app .transfer-panel,
+#app .transfer-card,
+#app .transfer-candidate,
+#app .user-panel,
+#app .wizard-step,
+#app .notice,
+#app .level-item,
+#app .option,
+#app .redline-item,
+#app .invite-success,
+#app .state-error,
+#app .mine-requests,
+#app .catalog-popup,
+body:has(#app) .dialog-panel,
+body:has(#app) .match-dialog,
+body:has(#app) .report-dialog {
+  border: var(--bd);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  box-shadow: 5px 5px 0 color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+/* 组件内部的「小块」：细墨边、直角、无投影 */
+#app .bell-error,
+#app .bell-loading,
+#app .bell-skeleton,
+#app .connections-empty,
+#app .contact-hint,
+#app .notification-empty,
+#app .readonly-field,
+#app .settings-link,
+#app .share-link,
+#app .user-panel-link,
+#app .user-panel-signout,
+#app .skeleton-card,
+#app .not-found-path {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper-raised);
+}
+
+#app .weight-list li {
+  border: 1.5px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper-raised);
+}
+
+#app .user-panel {
+  box-shadow: var(--hard-sm);
+}
+
+#app .notification-list {
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper-raised);
+  box-shadow: none;
+}
+
+#app .notification-item + .notification-item {
+  border-top: 1.5px solid var(--line);
+}
+
+#app .tab-count {
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#app .tab.active .tab-count {
+  background: var(--coral);
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- 标签 */
+#app .chip,
+#app .tag,
+#app .status,
+#app .risk-chip,
+#app .shop-tag {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+#app .chip-coral {
+  background: var(--coral-soft);
+  color: #2b1b08;
+}
+
+#app .status-recruiting {
+  background: var(--coral-soft);
+  color: #2b1b08;
+}
+
+#app .status-full {
+  background: var(--sand);
+  color: var(--ink);
+}
+
+#app .status-locked {
+  background: var(--paper-deep);
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- 表单 */
+#app input:not([type='checkbox']):not([type='radio']):not([type='range']),
+#app textarea,
+#app select,
+body:has(#app) input:not([type='checkbox']):not([type='radio']):not([type='range']),
+body:has(#app) textarea,
+body:has(#app) select {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  transition:
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+
+#app input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+#app textarea:focus,
+#app select:focus,
+body:has(#app) input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+body:has(#app) textarea:focus,
+body:has(#app) select:focus {
+  border-color: var(--coral-dark);
+  box-shadow: 3px 3px 0 var(--coral-soft);
+  outline: none;
+}
+
+/* select 之前被 outline: none 抹掉了焦点环，键盘走的用户看不到自己在哪 */
+#app select:focus-visible,
+body:has(#app) select:focus-visible {
+  outline: 2px solid var(--coral-dark);
+  outline-offset: 2px;
+}
+
+#app input::placeholder,
+#app textarea::placeholder {
+  color: color-mix(in srgb, var(--muted) 75%, transparent);
+}
+
+#app input[type='checkbox'],
+#app input[type='radio'] {
+  accent-color: var(--coral);
+}
+
+#app .field label,
+#app .field-legend {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+#app .choice {
+  border: 1.5px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper-raised);
+}
+
+#app .choice:hover {
+  border-color: var(--ink);
+}
+
+#app .choice.selected {
+  border-color: var(--ink);
+  background: var(--coral-soft);
+  box-shadow: 3px 3px 0 rgba(54, 54, 54, 0.12);
+}
+
+#app .error-box {
+  border: 1.5px solid #b3261e;
+  border-radius: 2px;
+  background: #fff1ee;
+  color: #8c2a1f;
+}
+
+#app .preview-note {
+  border-top: 2px dashed var(--line-strong);
+}
+
+#app :focus-visible,
+body:has(#app) :focus-visible {
+  outline: 2px solid var(--coral-dark);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- 标签页 */
+#app .tabs {
+  gap: 8px;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 0;
+}
+
+#app .tab {
+  border: 1.5px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+#app .tab:hover {
+  background: var(--coral-soft);
+}
+
+#app .tab.active {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+#app .tab-count {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: inherit;
+}
+
+#app .tab.active .tab-count {
+  background: color-mix(in srgb, var(--paper) 26%, transparent);
+}
+
+/* ---------------------------------------------------------------- 外壳 */
+#app .site-header {
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper-raised);
+  backdrop-filter: none;
+}
+
+#app .brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+#app .brand-mark {
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--coral);
+  color: #2b1b08;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+#app .nav-link {
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+#app .nav-link:hover {
+  color: var(--coral-dark);
+}
+
+#app .nav-link.router-link-active {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--coral);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+#app .nav-badge {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--coral);
+  color: #2b1b08;
+}
+
+#app .profile-chip {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper-raised);
+}
+
+#app .site-footer {
+  border-top: 2px solid var(--ink);
+  background: transparent;
+}
+
+#app .footer-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- 弹层 */
+body:has(#app) dialog {
+  border: var(--bd);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--hard);
+}
+
+body:has(#app) dialog::backdrop {
+  background: rgba(255, 242, 223, 0.74);
+  backdrop-filter: blur(2px);
+}
+
+body:has(#app) dialog .dialog-head,
+body:has(#app) dialog .dialog-head h2 {
+  border-color: var(--line-strong);
+}
+
+
+body:has(#app) dialog .btn {
+  border: var(--bd);
+  border-radius: 2px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  box-shadow: var(--hard-sm);
+}
+
+body:has(#app) dialog .btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--hard);
+}
+
+body:has(#app) dialog .btn-primary {
+  background: var(--coral);
+  color: #2b1b08;
+}
+
+body:has(#app) dialog .btn-primary:hover {
+  background: var(--amber);
+}
+
+body:has(#app) dialog .btn-ghost {
+  border-color: var(--ink);
+  background: transparent;
+}
+
+body:has(#app) dialog .btn-dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------------------------------------------------------------- 反馈 */
+#app .notice {
+  border-left-width: 6px;
+  padding: 12px 14px;
+  font-size: 13px;
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+#app .notice-info {
+  border-left-color: var(--coral);
+  background: var(--paper-raised);
+}
+
+#app .notice-warn {
+  border-left-color: #b26a00;
+  background: var(--amber-soft);
+}
+
+#app .notice-error {
+  border-left-color: #b3261e;
+  background: #fff1ee;
+}
+
+#app .notice-success {
+  border-left-color: #2f6b3f;
+  background: #eff6ee;
+}
+
+#app .notice-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+#app .empty {
+  border: 2px dashed var(--line-strong);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper-raised) 70%, transparent);
+}
+
+#app .skeleton-card,
+#app .skeleton-grid {
+  border-radius: 2px;
+  background: var(--sand);
+}
+
+/* ---------------------------------------------------------------- 进度 */
+#app .progress,
+#app .completeness-track,
+#app .dim-track {
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+
+#app .progress span,
+#app .completeness-track span,
+#app .dim-fill {
+  height: 100%;
+  border-radius: 0;
+  background: var(--coral);
+}
+
+#app .meter {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+/* ---------------------------------------------------------------- 首页 */
+#app .hero::after {
+  display: none;
+}
+
+#app .hero {
+  border-bottom: 2px solid var(--ink);
+}
+
+#app .portrait-card {
+  border: var(--bd);
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 rgba(54, 54, 54, 0.12);
+}
+
+#app .portrait-line {
+  border-radius: 0;
+  background: var(--sand-deep);
+}
+
+#app .hero-stamp {
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  font-style: normal;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-6deg);
+}
+
+#app .step-card {
+  border-top: 2px solid var(--ink);
+}
+
+#app .step-number {
+  color: var(--coral-display);
+  font-weight: 700;
+}
+
+#app .avatar {
+  border: 1.5px solid var(--ink);
+  background: var(--sand);
+}
+
+#app .auth-card {
+  border: var(--bd);
+  border-radius: 4px;
+  box-shadow: var(--hard);
+}
+
+#app .auth-home-link a,
+#app .login-foot a {
+  text-decoration-color: var(--coral);
+  text-decoration-thickness: 1.5px;
+}
+
+/* ---------------------------------------------------------------- 表格 */
+#app table {
+  border-collapse: collapse;
+}
+
+#app th {
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-align: left;
+}
+
+#app td {
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------------------------------------------------------------- 细节 */
+#app img {
+  border-radius: 2px;
+}
+
+#app hr {
+  border: 0;
+  border-top: 1.5px solid var(--line-strong);
+}
+
+#app code,
+#app kbd {
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding: 1px 5px;
+  background: var(--paper-deep);
+  font-size: 0.92em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .btn:hover,
+  #app .btn:active {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 收口 */
+/* .eyebrow 作为 grid 子项时会拉满整行，收成内容宽度 */
+#app .eyebrow {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  justify-self: start;
+}
+
+/* ---------------------------------------------------------------- 列表卡 */
+/* main.css 里自带圆角但没走 .card 的卡片：候选卡、寝室卡、请求卡、画像卡 */
+#app .candidate-card,
+#app .room-card,
+#app .request-card,
+#app .profile-card:not(.fx-card) {
+  border: var(--bd);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  box-shadow: var(--hard-sm);
+  transition: transform 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease);
+}
+
+#app .candidate-card:hover,
+#app .room-card:hover,
+#app .request-card:hover {
+  border-color: var(--ink);
+  box-shadow: 7px 7px 0 color-mix(in srgb, var(--ink) 14%, transparent);
+  transform: translate(-2px, -2px);
+}
+
+#app .auth-notice {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--amber-soft);
+}
+
+#app .step-list li {
+  border: 1.5px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper-raised);
+}
+
+/* ---------------------------------------------------------------- 小屏 */
+@media (max-width: 640px) {
+  /* 首页三张画像卡是绝对定位 + 旋转的，右卡会顶出视口 */
+  #app .hero-art {
+    min-height: 320px;
+  }
+
+  #app .portrait-card {
+    width: 168px;
+    padding: 14px;
+  }
+
+  #app .portrait-card:nth-child(1) {
+    left: 0;
+  }
+
+  #app .portrait-card:nth-child(2) {
+    right: 6px;
+  }
+
+  #app .portrait-card:nth-child(3) {
+    left: 8px;
+  }
+}
+
+/* ---------------------------------------------------------------- 长文页 */
+/* 规则说明 / 隐私说明：正文不用卡片，只用顶部横线分段 */
+#app .content-card {
+  border: 0;
+  border-top: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 26px 0 0;
+  scroll-margin-top: 24px;
+}
+
+#app .content-card h2 {
+  letter-spacing: -0.01em;
+}
+
+#app .content-card p {
+  color: var(--ink-soft);
+  line-height: 1.85;
+}
+
+#app .content-card .fine {
+  color: var(--muted);
+}
+
+#app .rules-list li::marker {
+  color: var(--coral-dark);
+}
+
+#app .content-toc {
+  border-block: 2px solid var(--ink);
+  padding: 12px 0;
+}
+
+#app .content-toc a {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+#app .timeline-list li {
+  border-left: 1.5px solid var(--line-strong);
+  padding-left: 22px;
+}
+
+#app .timeline-list li::before {
+  top: 2px;
+  left: -12px;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper-raised);
+  font-weight: 700;
+}
+
+#app .timeline-step {
+  font-weight: 600;
+}
+
+/* 目录条已有一条收尾线，第一节不再重复画 */
+#app .content-toc + .content-card {
+  border-top: 0;
+  padding-top: 6px;
+}
+
+#app .rules-list {
+  padding-left: 22px;
+  list-style: square outside;
+}
+
+/* ============================================================
+   React Bits 移植件的落地补丁
+   ============================================================ */
+
+/* 药丸导航只在大屏出现，窄屏交给底部 Dock */
+@media (max-width: 899px) {
+  #app .primary-nav {
+    display: none;
+  }
+
+  #app .site-main {
+    padding-bottom: 104px;
+  }
+}
+
+/* 头部给药丸导航留出呼吸位；胶囊本身自带硬投影，别再让容器裁掉 */
+#app .header-inner {
+  gap: 24px;
+}
+
+#app .shell-blur {
+  pointer-events: none;
+}
+
+/* 骨架屏：灰块上的斜光扫过（覆盖 StateBlock 原来的呼吸动画） */
+#app .skeleton-grid {
+  gap: 14px;
+}
+
+#app .skeleton-card {
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-raised);
+}
+
+#app .skeleton-line {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--paper-deep);
+  animation: none;
+}
+
+#app .skeleton-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 34%, rgb(255 255 255 / 66%) 50%, transparent 66%);
+  background-size: 260% 100%;
+  animation: bauhaus-sheen 1.9s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+
+@keyframes bauhaus-sheen {
+  0% {
+    background-position: 130% 0;
+  }
+  100% {
+    background-position: -130% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .skeleton-line::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* 底部 Dock 收尾：页脚也要让出高度，别被停靠栏压住 */
+@media (max-width: 899px) {
+  #app .site-footer {
+    padding-bottom: 104px;
+  }
+}
+
+/* 首页小节标题在窄屏改成上下排，避免标题被挤成一列竖排 */
+@media (max-width: 719px) {
+  #app .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  #app .section-head .fine {
+    max-width: none !important;
+  }
+}
+
+/* 首页主 CTA 用的是 WebGL 镜面按钮，外形要跟旁边的实体按钮对齐 */
+#app .hero-actions .specular-button {
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition:
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+#app .hero-actions .specular-button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+#app .hero-actions .specular-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* ---------------------------------------------------- 可用性收口（审计修） */
+
+/* 设置页的卡片本身没有内边距，字段框会跟 2px 面板边框贴在一起 */
+#app .settings-card {
+  padding: 20px 22px;
+}
+
+#app .readonly-field {
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-raised);
+}
+
+/* 首页主按钮下面那行小字，别贴着按钮的硬投影 */
+#app .hero-actions + .fine,
+#app .hero-actions + .hero-note {
+  margin-top: 14px;
+}
+
+/* 规则页目录：链接的可点高度要够 24px，彼此也要留出间隔 */
+#app .content-toc {
+  column-gap: 18px;
+  row-gap: 2px;
+}
+
+#app .content-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding-block: 3px;
+}
+
+/* 次级信息不再低于 12px：10–11px 在 1080p 上要凑近才看得清 */
+#app .tag,
+#app .chip,
+#app .candidate-meta,
+#app .wall-tag,
+#app .wall-code,
+#app .wall-seats,
+#app .pc-tag,
+#app .pc-label,
+#app .stepper-summary,
+#app .stepper-node,
+#app .conn-meta,
+#app .contact-hint,
+#app .notice-meta {
+  font-size: 12px;
+}
+
+#app .dock-label {
+  font-size: 12px;
+}
+
+/* 漂流墙的块内文字：标题抬到 14.5，元信息 11.5 */
+#app .wall-title {
+  font-size: 14.5px;
+}
+
+#app .wall-code,
+#app .wall-seats,
+#app .wall-tag {
+  font-size: 12px;
+}
+
+/* 触屏没有 hover，按下时给一点位移作为反馈 */
+#app .wall-tile:active {
+  translate: 0 1px;
+}
+
+/* 同一行里两个筛选项的标签要长得一样：专业是 <label>、契合度是 <span> */
+#app .field > span,
+#app .field > label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 首页画像卡里的院校/人数行 */
+#app .portrait-meta {
+  font-size: 12px;
+}
+
+/* 兜底：满幅区域用 100vw 时，任何残余的 1–2px 也不该变成横向滚动条 */
+#app {
+  overflow-x: clip;
+}
+
+/* 选项卡片：选中态由药丸点之外再加一层底色，扫一眼就知道选没选 */
+#app .option.option-selected,
+#app .redline-item.redline-checked {
+  border-color: var(--coral-dark);
+  background: var(--coral-soft);
+}

@@ -382,7 +382,7 @@ onMounted(load)
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 

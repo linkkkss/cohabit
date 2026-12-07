@@ -5,7 +5,7 @@ import { apiErrorCode, apiErrorMessage } from '@/api/client'
 import { fetchProfile } from '@/api/profiles'
 import { fetchMatches, type MatchScore } from '@/api/matching'
 import CatalogCombobox from '@/components/catalog/CatalogCombobox.vue'
-import MatchCard from '@/components/match/MatchCard.vue'
+import ProfileCarousel from '@/components/match/ProfileCarousel.vue'
 import MatchDetailDialog from '@/views/match/MatchDetailDialog.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 import NoticeBar from '@/components/common/NoticeBar.vue'
@@ -39,6 +39,21 @@ const myTags = ref<string[]>([])
 
 const filters = reactive({ majorCode: '', minScore: 0 })
 const applied = reactive({ majorCode: '', minScore: 0 })
+/** 筛选收成一条，默认不展开——首屏必须露出候选。 */
+const filtersOpen = ref(false)
+
+const activeFilterCount = computed(
+  () => (applied.majorCode ? 1 : 0) + (applied.minScore ? 1 : 0),
+)
+
+const majorLabel = computed(() => {
+  const hit = majorOptions.value.find((item) => item.code === applied.majorCode)
+  return hit?.name ?? '全部专业'
+})
+
+const scoreLabel = computed(() =>
+  applied.minScore ? `契合度 ${applied.minScore} 以上` : '不限契合度',
+)
 
 const majorOptions = computed(() => {
   const collegeCode = auth.user?.college_code
@@ -65,11 +80,6 @@ const emptyMessage = computed(() =>
     ? '先完成画像，才能看到可能合拍的人。'
     : '还没有候选。同学院、同性别的同学完成画像后会出现在这里。',
 )
-
-function sharedTagsFor(match: MatchScore): string[] {
-  const mine = myTags.value
-  return match.target.tags.filter((tag) => mine.includes(tag)).slice(0, 3)
-}
 
 async function loadMyTags(): Promise<void> {
   try {
@@ -123,6 +133,7 @@ async function load(reset = true): Promise<void> {
 function applyFilters(): void {
   applied.majorCode = filters.majorCode
   applied.minScore = filters.minScore
+  filtersOpen.value = false
   void load(true)
 }
 
@@ -167,9 +178,7 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
       <div>
         <p class="eyebrow">匹配</p>
         <h1>可能合拍的人</h1>
-        <p class="lede">
-          按契合度从高到低排序；有红线冲突的候选分数会按规则封顶，但仍会展示，邀请前请再确认。
-        </p>
+        <p class="lede">按契合度排序；有红线冲突的候选，分数会按规则封顶。</p>
       </div>
       <p v-if="status === 'ready' && !incomplete" class="fine match-count">共 {{ total }} 位候选</p>
     </header>
@@ -181,28 +190,44 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
       </RouterLink>
     </NoticeBar>
 
-    <div class="match-filters">
-      <div class="filter-fixed">
+    <div class="filter-bar">
+      <div class="filter-summary">
         <span class="chip">本学院</span>
         <span class="chip">同性别</span>
         <span class="chip">画像 100%</span>
-        <span class="fine">固定筛选，不可关闭</span>
+        <p class="filter-current">
+          {{ majorLabel }} · {{ scoreLabel }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-small btn-ghost filter-toggle"
+          aria-controls="match-filter-form"
+          :aria-expanded="filtersOpen"
+          @click="filtersOpen = !filtersOpen"
+        >
+          筛选<span v-if="activeFilterCount" class="filter-badge">{{ activeFilterCount }}</span>
+        </button>
       </div>
-      <form class="filter-row" @submit.prevent="applyFilters">
+      <form
+        v-show="filtersOpen"
+        id="match-filter-form"
+        class="filter-row"
+        @submit.prevent="applyFilters"
+      >
         <div class="field filter-field">
-          <label class="eyebrow" for="match-major-filter">专业</label>
+          <label for="match-major-filter">专业</label>
           <CatalogCombobox
             input-id="match-major-filter"
             aria-label="按专业筛选匹配候选"
             :model-value="filters.majorCode"
             :options="majorOptions"
             :disabled="!majorOptions.length"
-            placeholder="全部专业（可按代码或名称检索）"
+            placeholder="全部专业（代码 / 名称）"
             empty-text="没有匹配的专业"
             @update:model-value="filters.majorCode = $event"
           />
           <span v-if="!majorOptions.length" class="fine">
-            专业目录暂不可用，当前显示全部专业。
+            目录暂不可用，显示全部专业。
           </span>
         </div>
         <label class="field filter-field">
@@ -255,14 +280,8 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
       </p>
     </StateBlock>
 
-    <div v-else class="candidate-grid">
-      <MatchCard
-        v-for="match in matches"
-        :key="match.target.uid"
-        :match="match"
-        :shared-tags="sharedTagsFor(match)"
-        @open="openDetail"
-      />
+    <div v-else class="match-stage">
+      <ProfileCarousel :items="matches" :shared-tags="myTags" @open="openDetail" />
     </div>
 
     <div v-if="status === 'ready' && !incomplete && nextPage" class="match-more">
@@ -303,21 +322,68 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
   margin-top: 8px;
 }
 
-.match-filters {
+/* 筛选收成一条：三个固定条件 + 当前条件 + 展开按钮 */
+.filter-bar {
   display: grid;
   gap: 12px;
   margin-bottom: 20px;
+  padding: 13px 16px;
+  border: var(--bd);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  box-shadow: var(--hard-sm);
 }
 
-.filter-fixed {
+.filter-summary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
-.filter-field {
-  max-width: 240px;
+.filter-current {
+  margin: 0 auto 0 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--coral-dark);
+  color: var(--paper-raised);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.filter-row {
+  align-items: flex-end;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--line);
+}
+
+.filter-row .field {
+  flex: 1 1 200px;
+  max-width: 260px;
+}
+
+/* 输入框和下拉伸到同一高度，底边就自然对齐 */
+.filter-row input,
+.filter-row select {
+  height: 46px;
+  min-height: 46px;
+  padding-block: 0;
 }
 
 .filter-actions {
@@ -325,6 +391,15 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
   flex-wrap: wrap;
   gap: 8px;
   align-items: flex-end;
+  margin-left: auto;
+}
+
+/* 旋转木马要占满整行，破掉 container 的宽度限制。
+   减掉滚动条宽度，否则桌面端会多一条横向滚动条。 */
+.match-stage {
+  width: calc(100vw - var(--shell-scrollbar-w, 0px));
+  margin-left: calc(50% - 50vw + var(--shell-scrollbar-w, 0px) / 2);
+  padding: 0 clamp(12px, 3vw, 40px);
 }
 
 .match-more {
@@ -334,8 +409,19 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
 }
 
 @media (max-width: 640px) {
-  .filter-field {
+  .filter-field,
+  .filter-row .field {
     max-width: none;
+  }
+
+  .filter-current {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .filter-actions {
+    margin-left: 0;
   }
 
   .filter-actions {

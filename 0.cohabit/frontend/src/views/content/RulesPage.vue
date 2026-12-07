@@ -28,9 +28,7 @@ const TIMELINE = [
       <div>
         <p class="eyebrow">Rules</p>
         <h1>规则说明</h1>
-        <p class="lede">
-          Cohabit 只做一件事：让同校学生在搬进同一间寝室之前，把作息、整洁、声音和边界聊清楚。下面是匹配与安全规则。
-        </p>
+        <p class="lede">搬进同一间寝室之前，先把作息、整洁、声音和边界聊清楚。</p>
       </div>
     </header>
 

@@ -75,6 +75,8 @@ describe('RoomSquare 专业筛选', () => {
       capacity: 4,
       tags: ['早睡'],
       page: 1,
+      // 漂流墙一次铺满一屏，不再按 12 条分页
+      pageSize: 120,
     })
   })
 })
