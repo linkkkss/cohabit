@@ -43,6 +43,7 @@ const steps = [
               <SpecularButton to="/onboarding" size="lg" :radius="4" :thickness="1.6">开始完善画像</SpecularButton>
             </Magnet>
             <RouterLink class="btn btn-ghost" to="/plaza">先看看广场</RouterLink>
+            <RouterLink class="hero-intro-link" to="/intro">看开场动画 →</RouterLink>
           </div>
           <p class="fine">仅限同学院、同性别；不采集真实姓名；联系方式在双方同意后可见。</p>
         </div>

@@ -9,9 +9,11 @@
  * - 头部高度实测写入 --shell-header-h，供锚点滚动与移动端弹层定位
  */
 import { computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import DockNav from '@/components/fx/DockNav.vue'
 import GradualBlur from '@/components/fx/GradualBlur.vue'
+import PaperPlane from '@/components/fx/PaperPlane.vue'
+import CursorGlow from '@/components/fx/CursorGlow.vue'
 import PillNav from '@/components/fx/PillNav.vue'
 import NotificationBell from '@/components/notifications/NotificationBell.vue'
 import NetworkNotice from '@/components/shell/NetworkNotice.vue'
@@ -21,6 +23,10 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+
+/** 开场动画这类整屏页不套站点头尾。 */
+const bare = computed(() => route.meta.bare === true)
 
 const navItems = [
   { to: '/plaza', label: '广场' },
@@ -29,10 +35,19 @@ const navItems = [
   { to: '/rooms', label: '寝室' },
 ] as const
 
+/** 胶囊导航和 Dock 共用一套图标，避免两处风格漂移 */
+const PILL_ICONS: Record<string, string> = {
+  '/plaza': 'plaza',
+  '/match': 'match',
+  '/connections': 'requests',
+  '/rooms': 'rooms',
+}
+
 const pillItems = computed(() =>
   navItems.map((item) => ({
     to: item.to,
     label: item.label,
+    icon: PILL_ICONS[item.to] ?? 'plaza',
     badge: item.to === '/connections' ? auth.unreadCount : 0,
   })),
 )
@@ -194,7 +209,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'is-bare': bare }">
     <a class="skip-link" href="#main">跳到主要内容</a>
 
     <NetworkNotice />
@@ -202,7 +217,9 @@ onBeforeUnmount(() => {
     <header ref="headerRef" class="site-header">
       <div class="container header-inner">
         <RouterLink class="brand" to="/" aria-label="Cohabit 首页">
-          <span class="brand-mark" aria-hidden="true">C</span>
+          <span class="brand-mark" aria-hidden="true">
+            <img class="brand-mark__glyph" src="/brand/cohabit-mark.png" alt="" />
+          </span>
           <span class="brand-name">Cohabit</span>
         </RouterLink>
 
@@ -252,7 +269,7 @@ onBeforeUnmount(() => {
     <footer class="site-footer">
       <div class="container footer-inner">
         <div class="footer-brand">
-          <span class="footer-name">Cohabit · 校园舍友匹配</span>
+          <span class="footer-name">Cohabit · 寝投意合</span>
           <p class="footer-note">仅限同学院、同性别；联系方式在双方同意后可见。</p>
         </div>
         <nav class="footer-nav" aria-label="站内信息">
@@ -271,6 +288,8 @@ onBeforeUnmount(() => {
     <DockNav class="shell-dock" :items="dockItems" />
     <!-- 贴底的渐隐模糊：滚动到底部时自动淡出，不挡页脚。 -->
     <GradualBlur class="shell-blur" position="bottom" height="3.6rem" :strength="0.9" :layers="6" />
+    <PaperPlane />
+    <CursorGlow />
   </div>
 </template>
 
@@ -340,6 +359,13 @@ onBeforeUnmount(() => {
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
+}
+
+.brand-mark__glyph {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-name {
@@ -549,4 +575,20 @@ onBeforeUnmount(() => {
     column-gap: 18px;
   }
 }
+
+/* 整屏页（开场动画）：去掉站点头尾与内边距，铺满视口 */
+.app-shell.is-bare :deep(.site-header),
+.app-shell.is-bare :deep(.site-footer),
+.app-shell.is-bare :deep(.shell-blur),
+.app-shell.is-bare :deep(.shell-dock),
+.app-shell.is-bare :deep(.dock),
+.app-shell.is-bare :deep(.time-window-banner) {
+  display: none;
+}
+
+.app-shell.is-bare :deep(.site-main) {
+  padding: 0;
+  margin: 0;
+}
+
 </style>

@@ -114,7 +114,6 @@ onMounted(() => {
       <header class="mine-head">
         <div>
           <p class="eyebrow">My room</p>
-          <h2 class="mine-title">{{ room.title || '未命名寝室' }}</h2>
         </div>
         <span class="status" :class="roomStatusClass(room.status)">
           {{ roomStatusLabel(room.status) }}

@@ -6,6 +6,7 @@
  * 触屏没有 hover，就退化成普通的大号点击区。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import NavGlyph from './NavGlyph.vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const props = withDefaults(
@@ -97,26 +98,7 @@ onBeforeUnmount(() => {
         @click="go(item.to)"
       >
         <span class="dock-tile">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <template v-if="item.icon === 'plaza'">
-              <path d="M4 10 12 4l8 6v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" stroke-linejoin="round" />
-            </template>
-            <template v-else-if="item.icon === 'match'">
-              <circle cx="9" cy="9" r="3.2" />
-              <circle cx="16.5" cy="10.5" r="2.4" />
-              <path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6S14 16 14.6 19" stroke-linecap="round" />
-              <path d="M15.5 18.4c.4-2 1.8-3.2 3.6-3.2 1.2 0 2.2.5 2.9 1.4" stroke-linecap="round" />
-            </template>
-            <template v-else-if="item.icon === 'requests'">
-              <path d="M4 6h16v9H9l-5 4z" stroke-linejoin="round" />
-              <path d="M8.5 10.5h7" stroke-linecap="round" />
-            </template>
-            <template v-else>
-              <path d="M3 18v-5a2 2 0 0 1 2-2h8a4 4 0 0 1 4 4v3" stroke-linejoin="round" />
-              <path d="M3 18h18" stroke-linecap="round" />
-              <path d="M6.5 11V8.2A1.2 1.2 0 0 1 7.7 7h2.6a1.2 1.2 0 0 1 1.2 1.2V11" stroke-linejoin="round" />
-            </template>
-          </svg>
+          <NavGlyph :name="item.icon" :stroke-width="1.8" />
           <span v-if="item.badge && item.badge > 0" class="dock-badge">{{ item.badge > 9 ? '9+' : item.badge }}</span>
         </span>
         <span class="dock-label">{{ item.label }}</span>

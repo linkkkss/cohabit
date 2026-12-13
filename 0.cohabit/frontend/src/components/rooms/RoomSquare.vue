@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCatalogStore } from '@/stores/catalog'
 import NoticeBar from '@/components/common/NoticeBar.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 import { useRouter } from 'vue-router'
 import DomeGallery from '@/components/plaza/DomeGallery.vue'
-import RoomCard from '@/components/rooms/RoomCard.vue'
+import Masonry, { type MasonryItem } from '@/components/fx/Masonry.vue'
+import RoomTile from '@/components/rooms/RoomTile.vue'
 import RoomDomePreview from '@/components/rooms/RoomDomePreview.vue'
+import ApplyRoomDialog from '@/components/connections/ApplyRoomDialog.vue'
 import RoomFilters, { type RoomFilterValue } from '@/components/rooms/RoomFilters.vue'
 import { loadRoomTagOptions } from '@/components/rooms/tagOptions'
 import { roomDetailPath } from '@/components/rooms/roomFormat'
@@ -15,7 +17,6 @@ import type { TagOption } from '@/api/profiles'
 import {
   fetchRoomSquare,
   roomErrorMessage,
-  roomSeatsText,
   type RoomSummary,
 } from '@/api/rooms'
 
@@ -33,13 +34,19 @@ function emptyFilters(): RoomFilterValue {
 }
 
 const filters = ref<RoomFilterValue>(emptyFilters())
+
+/** 窄屏列数要少，瓦片才够宽放下「2/4 人」和标签 */
+const narrow = ref(false)
+function syncNarrow(): void {
+  narrow.value = window.innerWidth < 700
+}
+
 const applied = ref<RoomFilterValue>(emptyFilters())
 
 const state = ref<'gate' | 'loading' | 'ready' | 'error'>('loading')
 const errorMessage = ref('')
 const rooms = ref<RoomSummary[]>([])
 /** 少于这个数量就退回卡片网格：一两条内容撑不起一整面墙 */
-const WALL_MIN_ROOMS = 4
 
 const router = useRouter()
 
@@ -50,7 +57,41 @@ function goRoom(item: { code: string }): void {
 
 /** 点中瓦片先就地翻开看概况，想深入再进详情页 */
 const previewRoom = ref<RoomSummary | null>(null)
+const applyRoom = ref<RoomSummary | null>(null)
+const applySentTo = ref('')
+
+function askApply(room: RoomSummary): void {
+  applySentTo.value = ''
+  // 先把预览收起，申请弹层才不会被它盖住
+  previewRoom.value = null
+  applyRoom.value = room
+}
+
+function onApplied(): void {
+  applySentTo.value = applyRoom.value?.title || '这间寝室'
+  applyRoom.value = null
+}
 const previewOrigin = ref<DOMRect | null>(null)
+
+/** 砌体数据：寝室卡片按标签行数估高 */
+type RoomTileItem = MasonryItem & { data: RoomSummary }
+
+const roomTiles = computed<RoomTileItem[]>(() =>
+  rooms.value.map((room) => {
+    const base = 140 + (room.tags.length ? 16 : 0)
+    return {
+      id: room.code,
+      aspect: narrow.value ? base / 150 : base / 196,
+      data: room,
+    }
+  }),
+)
+
+function onTileClick(payload: { item: MasonryItem; index: number; event: MouseEvent }): void {
+  const tile = payload.item as RoomTileItem
+  const host = (payload.event.currentTarget as HTMLElement | null)?.closest('.msn__item')
+  openPreview(tile.data, (host as HTMLElement | null) ?? undefined)
+}
 
 function openPreview(room: RoomSummary, el?: HTMLElement): void {
   previewOrigin.value = el?.getBoundingClientRect() ?? null
@@ -69,7 +110,7 @@ const majorOptions = computed(() => {
 const college = computed(() => auth.user?.college ?? '')
 const pageCount = computed(() => Math.max(1, Math.ceil(count.value / WALL_PAGE_SIZE)))
 
-async function load(pageToLoad = page.value, query = applied.value): Promise<void> {
+async function load(pageToLoad = page.value, query = applied.value, append = false): Promise<void> {
   if (!auth.isAuthenticated) {
     // 公开页面进入时静默 refresh 还在跑：先保持加载态，别闪一下「去登录」。
     if (!auth.initialized) {
@@ -81,7 +122,9 @@ async function load(pageToLoad = page.value, query = applied.value): Promise<voi
     count.value = 0
     return
   }
-  state.value = 'loading'
+  if (!append) {
+    state.value = 'loading'
+  }
   errorMessage.value = ''
   try {
     const data = await fetchRoomSquare({
@@ -91,7 +134,7 @@ async function load(pageToLoad = page.value, query = applied.value): Promise<voi
       page: pageToLoad,
       pageSize: WALL_PAGE_SIZE,
     })
-    rooms.value = data.results
+    rooms.value = append ? [...rooms.value, ...data.results] : data.results
     count.value = data.count
     page.value = pageToLoad
     state.value = 'ready'
@@ -112,12 +155,27 @@ function reset(): void {
   void load(1, applied.value)
 }
 
-function goPage(target: number): void {
-  if (target < 1 || target > pageCount.value) {
-    return
-  }
-  void load(target)
+/** 触底自动载入下一页（数据量大时才触发，120 条一页） */
+const sentinel = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
+
+function watchSentinel(): void {
+  observer?.disconnect()
+  const el = sentinel.value
+  if (!el || typeof IntersectionObserver === 'undefined') return
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      if (state.value !== 'ready' || page.value >= pageCount.value) return
+      void load(page.value + 1, applied.value, true)
+    },
+    { rootMargin: '400px 0px' },
+  )
+  observer.observe(el)
 }
+
+watch(sentinel, () => nextTick(watchSentinel))
+onBeforeUnmount(() => observer?.disconnect())
 
 // 公开路由后台恢复会话；恢复完成后再决定加载还是展示登录引导。
 watch(
@@ -130,6 +188,8 @@ watch(
 )
 
 onMounted(() => {
+  syncNarrow()
+  window.addEventListener('resize', syncNarrow)
   void catalog.load()
   void load(1)
   loadRoomTagOptions()
@@ -140,6 +200,10 @@ onMounted(() => {
       // 词库加载失败只影响标签筛选，不阻塞广场本身。
       tagOptions.value = []
     })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncNarrow)
 })
 </script>
 
@@ -202,41 +266,54 @@ onMounted(() => {
         </p>
         <button type="button" class="btn btn-ghost btn-small" @click="reset">清除筛选</button>
       </div>
-      <div v-else-if="rooms.length >= WALL_MIN_ROOMS" class="plaza-dome-wrap">
+      <div v-else class="plaza-dome-wrap">
         <div class="plaza-dome">
           <DomeGallery
-            :items="rooms"
-            :fit="0.8"
-            :min-radius="900"
-            :max-vertical-rotation-deg="20"
-            :segments="28"
-            :drag-dampening="3"
-            :tile-scale="1.74"
-            overlay-blur-color="#150e06"
-            @open="openPreview"
-          >
-            <template #tile="{ item: room, x, y }">
-              <span class="dome-tile" :class="`is-${Math.abs(x * 3 + y * 5) % 3}`">
-                <span class="dome-top">
-                  <span class="dome-code">#{{ room.code }}</span>
-                  <span class="dome-seats">{{ roomSeatsText(room) }}</span>
-                </span>
-                <span class="dome-title">{{ room.title || '未命名寝室' }}</span>
-                <span class="dome-tags">
-                  <span v-for="tag in room.tags.slice(0, 2)" :key="tag" class="dome-tag">
-                    {{ tag }}
-                  </span>
-                  <span v-if="!room.tags.length" class="dome-tag is-quiet">还没有标签</span>
-                </span>
-              </span>
-            </template>
+          :items="rooms"
+          :segments="narrow ? 20 : 28"
+          :tile-scale="narrow ? 1.82 : 1.6"
+          :start-angle="-38"
+          @open="openPreview"
+        >
+          <template #tile="{ item, index }">
+            <article class="dome-tile" :class="`is-${index % 3}`">
+              <div class="dome-top">
+                <span class="dome-code">#{{ item.code }}</span>
+                <span class="dome-seats">{{ item.member_count }} / {{ item.capacity }} 人</span>
+              </div>
+              <h3 class="dome-title">{{ item.title || '未命名寝室' }}</h3>
+              <div class="dome-tags">
+                <span v-for="tag in item.tags.slice(0, 2)" :key="tag" class="dome-tag">{{ tag }}</span>
+                <span v-if="!item.tags.length" class="dome-tag is-quiet">还没有标签</span>
+              </div>
+            </article>
+          </template>
           </DomeGallery>
         </div>
-        <p class="dome-hint">按住拖动可以转动圆顶，滚轮横向滑动也行；点一张卡片进寝室详情。</p>
+        <p class="dome-hint">按住拖动可以转动圆顶，滚轮横向滑动也行；点一张卡片在这间寝室停下，再点一次看详情。</p>
+
+        <section class="plaza-list">
+          <header class="plaza-list__head">
+            <span class="eyebrow">全部寝室</span>
+            <p class="fine">同样这些寝室，换个平铺的看：一屏能扫更多间。</p>
+          </header>
+          <Masonry
+            :items="roomTiles"
+            :column-width="narrow ? 150 : 196"
+            :gap="narrow ? 10 : 14"
+            hover-effect="lift"
+            @item-click="onTileClick"
+          >
+            <template #item="{ item }">
+              <RoomTile :room="(item as RoomTileItem).data" />
+            </template>
+          </Masonry>
+        </section>
       </div>
-      <div v-else class="room-grid">
-        <RoomCard v-for="room in rooms" :key="room.code" :room="room" />
-      </div>
+
+      <NoticeBar v-if="applySentTo" tone="info" title="申请已发出">
+        已把申请发给房主；对方同意后会进入联系方式阶段。
+      </NoticeBar>
 
       <RoomDomePreview
         v-if="previewRoom"
@@ -244,27 +321,27 @@ onMounted(() => {
         :origin="previewOrigin"
         @close="previewRoom = null"
         @open="goRoom"
+        @apply="askApply"
       />
 
-      <nav v-if="state === 'ready' && pageCount > 1" class="pager" aria-label="分页">
-        <button
-          type="button"
-          class="btn btn-ghost btn-small"
-          :disabled="page <= 1"
-          @click="goPage(page - 1)"
-        >
-          上一页
-        </button>
-        <span class="fine">第 {{ page }} / {{ pageCount }} 页</span>
-        <button
-          type="button"
-          class="btn btn-ghost btn-small"
-          :disabled="page >= pageCount"
-          @click="goPage(page + 1)"
-        >
-          下一页
-        </button>
-      </nav>
+      <ApplyRoomDialog
+        :open="Boolean(applyRoom)"
+        :room="applyRoom"
+        @close="applyRoom = null"
+        @sent="onApplied"
+      />
+
+      <div
+        v-if="state === 'ready' && pageCount > 1"
+        ref="sentinel"
+        class="square-more"
+        aria-live="polite"
+      >
+        <span class="fine">
+          已显示 {{ Math.min(rooms.length, count) }} / {{ count }} 间 ·
+          {{ page >= pageCount ? '没有更多了' : '继续下滑自动载入' }}
+        </span>
+      </div>
     </template>
   </section>
 </template>
@@ -393,6 +470,11 @@ onMounted(() => {
   margin-top: 10px;
 }
 
+.square-more {
+  padding: 22px 0 6px;
+  text-align: center;
+}
+
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -411,6 +493,28 @@ onMounted(() => {
 }
 
 /* ---------------- 圆顶画廊 ---------------- */
+
+.plaza-masonry {
+  margin-top: 18px;
+}
+
+.plaza-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.plaza-list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.plaza-list__head .fine {
+  margin: 0;
+}
 
 .plaza-dome-wrap {
   display: grid;
@@ -527,23 +631,49 @@ onMounted(() => {
   color: var(--muted);
 }
 
-/* 窄屏一块只有 ~70px 宽：只留标题，其余细节点进详情看 */
-@media (max-width: 640px) {
+/* 窄屏：列数减到 20（瓦片更宽），房号省掉，人数和第一个标签留着 */
+@media (max-width: 700px) {
   .dome-tile {
-    gap: 3px;
-    padding: 5px 6px;
-    border-radius: 7px;
+    gap: 2px;
+    padding: 6px 7px;
+    border-radius: 8px;
   }
 
-  .dome-top,
-  .dome-tags {
+  .dome-code {
     display: none;
   }
 
+  .dome-top {
+    font-size: 9px;
+  }
+
+  .dome-seats {
+    font-size: 9px;
+    font-weight: 700;
+  }
+
   .dome-title {
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.2;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
+  }
+
+  .dome-tags {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 3px;
+    overflow: hidden;
+  }
+
+  .dome-tag {
+    padding: 0 4px;
+    border-width: 1px;
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
+  .dome-tag:nth-child(n + 2) {
+    display: none;
   }
 }
 </style>

@@ -14,6 +14,8 @@ declare module 'vue-router' {
     requiresNoRoom?: boolean
     /** 仅游客可见（登录页）；已登录用户直接回到落点。 */
     guestOnly?: boolean
+    /** 不套站点头尾（开场动画这类整屏页面）。 */
+    bare?: boolean
   }
 }
 
@@ -23,6 +25,12 @@ const routes: RouteRecordRaw[] = [
     name: 'home',
     component: () => import('@/views/HomeView.vue'),
     meta: { title: '先聊清楚，再住一起' },
+  },
+  {
+    path: '/intro',
+    name: 'intro',
+    component: () => import('@/views/IntroView.vue'),
+    meta: { title: '穿过光隧道', bare: true },
   },
   {
     path: '/login',
@@ -169,6 +177,11 @@ const router = createRouter({
   },
 })
 
+/** 本次打开页面时是否落在站点根路径（决定要不要放过场动画） */
+const bootedAtRoot =
+  typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '')
+let introPlayed = false
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   const needsSession = Boolean(
@@ -180,6 +193,13 @@ router.beforeEach(async (to) => {
     await auth.ensureReady()
   } else {
     void auth.ensureReady()
+  }
+
+  // 每次「打开网站」（刷新或新开标签落在 /）都先放过场动画；
+  // 用模块级标记只拦一次，站内点「首页」不会再被弹回动画。
+  if (bootedAtRoot && !introPlayed && to.name === 'home') {
+    introPlayed = true
+    return { name: 'intro', replace: true }
   }
 
   if (to.meta.guestOnly && auth.isAuthenticated) {
@@ -198,7 +218,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · Cohabit` : 'Cohabit · 校园舍友匹配'
+  document.title = to.meta.title ? `${to.meta.title} · Cohabit` : 'Cohabit · 寝投意合'
 })
 
 // 单航班刷新失败后：清空内存会话，并保证只跳一次登录页。

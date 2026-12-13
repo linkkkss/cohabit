@@ -1105,3 +1105,12 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+/* 开场动画页：锁住整页滚动，黑色兜底，避免手机上下滑动时露出页面底色 */
+html.intro-locked,
+html.intro-locked body {
+  height: 100%;
+  overflow: hidden;
+  background: #0a0a0a;
+  overscroll-behavior: none;
+}

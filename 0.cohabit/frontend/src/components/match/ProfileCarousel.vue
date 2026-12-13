@@ -410,7 +410,9 @@ function initialOf(nickname: string): string {
                   </section>
 
                   <p v-if="item.match.conflicts.length" class="pc-back-flag">
-                    有 {{ item.match.conflicts.length }} 项红线冲突：{{ item.match.conflicts.join('、') }}
+                    有 {{ item.match.conflicts.length }} 项红线冲突：{{
+                      item.match.conflicts.map((c) => c.label || c.red_line).join('、')
+                    }}
                   </p>
 
                   <footer class="pc-back-foot">
@@ -704,14 +706,14 @@ function initialOf(nickname: string): string {
 }
 
 .pc-tag.is-shared {
-  color: #a85a00;
+  color: #6f3a00;
   background: rgba(255, 138, 0, 0.16);
   box-shadow: 0 0 0 1px rgba(255, 138, 0, 0.34) inset;
 }
 
 .pc-flag {
   font-size: 11.5px;
-  color: #a85a00;
+  color: #7a3f04;
 }
 
 .pc-open {
@@ -853,11 +855,12 @@ function initialOf(nickname: string): string {
 
 @media (max-width: 640px) {
   .profile-carousel {
-    padding-bottom: 18px;
+    /* 底部停靠栏是 fixed 的，这里留出高度，滚到底不会被遮住 */
+    padding-bottom: 96px;
   }
 
   .pc-stage {
-    height: 460px;
+    height: 380px;
     border-radius: 14px;
   }
 
@@ -968,6 +971,7 @@ function initialOf(nickname: string): string {
 }
 
 .pc-back-meta {
+  white-space: normal;
   overflow: hidden;
   color: color-mix(in srgb, var(--pc-ink) 62%, transparent);
   font-size: 11.5px;
@@ -1006,7 +1010,8 @@ function initialOf(nickname: string): string {
 .pc-back-tag.is-shared {
   border-color: var(--coral-dark, #a85a00);
   background: color-mix(in srgb, var(--coral, #ff8a00) 14%, transparent);
-  color: var(--coral-dark, #a85a00);
+  /* 浅橙底上 #a85a00 只有 3.6:1，压深到 #6f3a00 */
+  color: #6f3a00;
 }
 
 .pc-back-block {
@@ -1083,6 +1088,7 @@ function initialOf(nickname: string): string {
   margin: 0;
   padding: 6px 8px;
   border-left: 3px solid var(--coral-dark, #a85a00);
+  color: var(--ink, #2b1b08);
   background: color-mix(in srgb, var(--coral, #ff8a00) 10%, transparent);
   font-size: 11.5px;
   line-height: 1.5;

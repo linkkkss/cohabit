@@ -50,7 +50,8 @@ const roleLabel = computed(() => roomRoleLabel(props.room.my_role))
     <div class="room-meta">
       <span>{{ seats }}</span>
       <span v-if="room.owner">房主 {{ room.owner.nickname }}</span>
-      <span v-if="roleLabel" class="room-role">{{ roleLabel }}</span>
+      <!-- 「房主」已经在上一行跟昵称一起出现，这里只在身份不同（成员）时补充 -->
+      <span v-if="roleLabel && roleLabel !== '房主'" class="room-role">{{ roleLabel }}</span>
       <span v-if="room.pending_transfer" class="room-transfer">转让待处理</span>
     </div>
 

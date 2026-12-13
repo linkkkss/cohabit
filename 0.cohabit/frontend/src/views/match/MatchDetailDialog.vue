@@ -15,6 +15,7 @@ import DimCompare from '@/components/match/DimCompare.vue'
 import SecurityActions from '@/components/security/SecurityActions.vue'
 import ProfileCard from '@/components/fx/ProfileCard.vue'
 import { lastActiveText } from '@/components/connections/connectionFormat'
+import { sendPaperPlane } from '@/composables/usePaperPlane'
 
 /**
  * 匹配详情（docs/05 §7.2、docs/07 2:50–3:20）：用原生 `<dialog>`，Esc 关闭、
@@ -48,6 +49,8 @@ const targetInRoom = ref(false)
 const inviteGuardNotice = ref('')
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
+/** 「发起邀请」按钮：纸飞机从这里起飞 */
+const inviteButton = ref<HTMLButtonElement | null>(null)
 const publicUser = ref<PublicUser | null>(null)
 const questionnaire = ref<Questionnaire | null>(null)
 const promptsStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -216,6 +219,8 @@ async function submitInvite(): Promise<void> {
     })
     sentTo.value = target.nickname
     inviteStatus.value = 'success'
+    // 邀请函变成纸飞机，飞进「请求」入口
+    sendPaperPlane(inviteButton.value)
   } catch (error) {
     if (isTargetInRoomError(error)) {
       targetInRoom.value = true
@@ -470,6 +475,7 @@ onMounted(() => {
       </NoticeBar>
       <div class="dialog-actions">
         <button
+          ref="inviteButton"
           v-if="inviteStatus !== 'success'"
           type="button"
           class="btn btn-primary"

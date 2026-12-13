@@ -647,7 +647,7 @@ onBeforeUnmount(() => {
             >
               重新匹配
             </RouterLink>
-            <p v-else class="fine aside-done">
+            <p v-else-if="!hasActions" class="fine aside-done">
               {{ closed ? '请求已结束，没有可执行的操作。' : '暂时没有需要你操作的动作。' }}
             </p>
             <p class="aside-privacy">联系方式只在双方同意后可见。</p>

@@ -135,6 +135,11 @@ export function apiErrorMessage(error: unknown, fallback = '请求失败，请�
     const body = apiErrorBody(error)
     const code = body?.code ?? ''
     if (code === 'RATE_LIMITED' || code === 'THROTTLED') {
+      // 后端已经写明了是哪条限制（在途 3 条 / 今日 10 条），别再拿泛泛的文案盖掉
+      const serverMessage = (body?.message ?? '').trim()
+      if (serverMessage) {
+        return serverMessage
+      }
       const seconds = retryAfterSeconds(error)
       return seconds ? `操作太频繁，请 ${seconds} 秒后再试。` : ERROR_COPY[code]
     }

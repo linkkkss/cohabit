@@ -8,6 +8,7 @@ import TagChips from '@/components/common/TagChips.vue'
 import ConfirmDialog from '@/components/rooms/ConfirmDialog.vue'
 import RoomEditForm from '@/components/rooms/RoomEditForm.vue'
 import RoomMemberList from '@/components/rooms/RoomMemberList.vue'
+import ApplyRoomDialog from '@/components/connections/ApplyRoomDialog.vue'
 import SecurityActions from '@/components/security/SecurityActions.vue'
 import RoomTransferPanel from '@/components/rooms/RoomTransferPanel.vue'
 import { copyText, formatDateTime, publicRoomPath } from '@/components/rooms/roomFormat'
@@ -66,6 +67,8 @@ const transferAnchor = ref<HTMLElement | null>(null)
 const dialog = ref<DialogKind>(null)
 const dialogTarget = ref<{ uid: string; nickname: string } | null>(null)
 
+const applyOpen = ref(false)
+const applySent = ref(false)
 const shareState = ref<'idle' | 'copied' | 'failed'>('idle')
 const shareUrl = ref('')
 
@@ -484,8 +487,20 @@ onMounted(() => {
               退出后名额立即释放；想再回来需要重新组寝并双方确认。
             </p>
             <p v-else-if="!readOnly" class="fine actions-hint">
-              你还不是这间寝室的成员。想住进来，去组寝请求里发起申请。
+              你还不是这间寝室的成员。
+              <template v-if="room.can_apply">直接申请加入，房主同意后进入联系方式阶段。</template>
+              <template v-else>这间寝室现在不能申请加入（可能已满员或已锁定）。</template>
             </p>
+
+            <button
+              v-if="!readOnly && !room.my_role && room.can_apply"
+              type="button"
+              class="btn btn-primary btn-small"
+              :disabled="!room.id || applySent"
+              @click="applyOpen = true"
+            >
+              {{ applySent ? '申请已发出' : '申请加入这间寝室' }}
+            </button>
             <p v-else class="fine actions-hint">只读状态下不提供写动作。</p>
 
             <div v-if="!writeBlocked" class="room-security">
@@ -499,7 +514,14 @@ onMounted(() => {
           </section>
 
           <div ref="transferAnchor">
-            <RoomTransferPanel
+            <ApplyRoomDialog
+          :open="applyOpen"
+          :room="room"
+          @close="applyOpen = false"
+          @sent="applySent = true"
+        />
+
+        <RoomTransferPanel
               v-if="showTransferPanel"
               :room="room"
               :transfer="transfer"

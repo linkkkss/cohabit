@@ -10,11 +10,12 @@
  * 宽度不够时交给外层换成 Dock，不在组件里塞汉堡菜单。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import NavGlyph from './NavGlyph.vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 const props = withDefaults(
   defineProps<{
-    items: { label: string; to: string; badge?: number }[]
+    items: { label: string; to: string; icon?: string; badge?: number }[]
     ariaLabel?: string
   }>(),
   { ariaLabel: '主导航' },
@@ -98,6 +99,7 @@ onBeforeUnmount(() => {
           <RouterLink class="pill-nav-link" :to="item.to" :aria-current="index === activeIndex ? 'page' : undefined">
             <span class="pill-nav-fill" aria-hidden="true" />
             <span class="pill-nav-face">
+              <NavGlyph v-if="item.icon" class="pill-nav-glyph" :name="item.icon" :stroke-width="1.6" />
               <span>{{ item.label }}</span>
               <span
                 v-if="item.badge && item.badge > 0"
@@ -108,6 +110,7 @@ onBeforeUnmount(() => {
               </span>
             </span>
             <span v-if="index !== activeIndex" class="pill-nav-face-alt" aria-hidden="true">
+              <NavGlyph v-if="item.icon" class="pill-nav-glyph" :name="item.icon" :stroke-width="1.6" />
               <span>{{ item.label }}</span>
               <span v-if="item.badge && item.badge > 0" class="pill-nav-badge">{{
                 item.badge > 9 ? '9+' : item.badge
@@ -210,6 +213,12 @@ onBeforeUnmount(() => {
 
 .pill-nav-item.is-hovered .pill-nav-fill {
   transform: translate(-50%, 22%) scale(1);
+}
+
+.pill-nav-glyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 
 .pill-nav-face {

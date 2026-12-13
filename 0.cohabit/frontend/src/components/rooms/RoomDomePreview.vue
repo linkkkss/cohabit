@@ -16,7 +16,11 @@ const props = defineProps<{
   origin?: DOMRect | null
 }>()
 
-const emit = defineEmits<{ close: []; open: [room: RoomSummary] }>()
+const emit = defineEmits<{
+  close: []
+  open: [room: RoomSummary]
+  apply: [room: RoomSummary]
+}>()
 
 const cardRef = ref<HTMLElement | null>(null)
 const entered = ref(false)
@@ -186,10 +190,26 @@ function openDetail(): void {
                 </div>
               </dl>
 
-              <p class="pv-note">广场只展示概况；成员与联系方式要进详情页才看得到。</p>
+              <p class="pv-note">
+                广场只展示概况；成员与联系方式要进详情页才看得到。
+                <template v-if="room.can_apply">点「申请加入」直接把请求发给房主。</template>
+              </p>
 
               <div class="pv-actions">
-                <button type="button" class="btn btn-primary btn-small" @click.stop="openDetail">
+                <button
+                  v-if="room.can_apply"
+                  type="button"
+                  class="btn btn-primary btn-small"
+                  @click.stop="emit('apply', room)"
+                >
+                  申请加入
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-small"
+                  :class="room.can_apply ? 'btn-ghost' : 'btn-primary'"
+                  @click.stop="openDetail"
+                >
                   进入寝室详情
                 </button>
                 <button type="button" class="btn btn-ghost btn-small" @click.stop="requestClose">

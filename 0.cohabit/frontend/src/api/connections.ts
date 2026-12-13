@@ -332,6 +332,13 @@ export function connectionErrorMessage(
   fallback = '操作没有完成，请稍后重试。',
 ): string {
   const code = apiErrorCode(error)
+  // 后端对 429 有一句更具体的话（在途 3 条 / 今日 10 条），优先照搬
+  if (code === 'RATE_LIMITED' || code === 'THROTTLED') {
+    const serverMessage = (apiErrorBody(error)?.message ?? '').trim()
+    if (serverMessage) {
+      return serverMessage
+    }
+  }
   if (code === 'INVALID_STATE') {
     const reason = invalidStateReason(error)
     if (reason && INVALID_STATE_REASON_COPY[reason]) {

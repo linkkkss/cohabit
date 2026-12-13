@@ -1062,3 +1062,138 @@ body:has(#app) dialog .btn-dark {
   border-color: var(--coral-dark);
   background: var(--coral-soft);
 }
+
+/* 纸飞机落点：请求入口轻微放大 + 橙色光晕，表示"信到了" */
+@keyframes plane-arrive {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+#app .pill-nav-item.is-receiving .pill-nav-link,
+#app .dock-item.is-receiving {
+  animation: plane-arrive 620ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  box-shadow: 0 0 0 3px rgba(255, 138, 0, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .pill-nav-item.is-receiving .pill-nav-link,
+  #app .dock-item.is-receiving {
+    animation: none;
+  }
+}
+
+/* 手机端轮播舞台收窄，砌体列表能更早出现 */
+@media (max-width: 640px) {
+  #app .pc-stage {
+    height: 330px;
+  }
+}
+
+/* ---------- 触控目标：所有可点的东西至少 44px 高，避免误触 ---------- */
+#app .content-toc a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+}
+
+#app .stepper-node {
+  position: relative;
+}
+
+#app .stepper-node::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+}
+
+#app .pc-dots button {
+  position: relative;
+}
+
+#app .pc-dots button::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+
+#app .pc-back-more,
+#app .pc-back-close {
+  min-height: 40px;
+}
+
+#app .back-link,
+#app .hero-intro-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 2px;
+}
+
+#app .auth-card a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+}
+
+#app .brand {
+  min-height: 44px;
+}
+
+/* ---------- 小字对比度：圆顶瓦片的房号/人数 ---------- */
+#app .dome-code,
+#app .dome-seats {
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+/* ---------- 截断修复 ---------- */
+#app .room-tile__meta {
+  display: -webkit-box;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+#app .pc-back-meta {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+#app .folder__doc-title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 正文里的文字链：给一点上下内边距，指尖更容易点中 */
+#app .text-link {
+  display: inline-block;
+  padding: 6px 0;
+}
+
+#app .site-footer .text-link {
+  padding: 10px 0;
+}
+
+/* 轮播圆点：视觉仍是 8px，实际可点 40px 见方 */
+#app .pc-dots button {
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+#app .pc-dots button > span,
+#app .pc-dots button::before {
+  pointer-events: none;
+}

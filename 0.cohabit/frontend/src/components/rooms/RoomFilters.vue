@@ -92,9 +92,43 @@ const activeCount = computed(
     <div class="rf-bar">
       <span class="rf-scope">{{ college || '本学院' }} · 同性别 · 招募中</span>
       <span class="rf-divider" aria-hidden="true"></span>
-      <p class="rf-current">
+      <button
+        v-if="modelValue.capacity"
+        type="button"
+        class="rf-chip"
+        :aria-label="`移除容量筛选 ${capacityLabel}`"
+        @click="patch({ capacity: null }), emit('submit')"
+      >
+        容量：{{ capacityLabel }}<span aria-hidden="true">×</span>
+      </button>
+      <button
+        v-if="modelValue.majorCode"
+        type="button"
+        class="rf-chip"
+        :aria-label="`移除专业筛选 ${majorLabel}`"
+        @click="patch({ majorCode: '' }), emit('submit')"
+      >
+        专业：{{ majorLabel }}<span aria-hidden="true">×</span>
+      </button>
+      <button
+        v-if="modelValue.tags.length"
+        type="button"
+        class="rf-chip"
+        :aria-label="`移除 ${modelValue.tags.length} 个标签筛选`"
+        @click="patch({ tags: [] }), emit('submit')"
+      >
+        标签 {{ modelValue.tags.length }} 个<span aria-hidden="true">×</span>
+      </button>
+      <button
+        v-if="activeCount"
+        type="button"
+        class="rf-chip rf-chip--clear"
+        @click="doReset"
+      >
+        清除全部
+      </button>
+      <p v-if="!activeCount" class="rf-current">
         {{ capacityLabel }} · {{ majorLabel }}
-        <template v-if="modelValue.tags.length"> · {{ modelValue.tags.length }} 个标签</template>
       </p>
       <button
         type="button"
@@ -222,6 +256,30 @@ const activeCount = computed(
   width: 1.5px;
   height: 14px;
   background: var(--line-strong);
+}
+
+.rf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rf-chip:hover {
+  background: var(--coral-soft);
+}
+
+.rf-chip--clear {
+  border-style: dashed;
+  color: var(--ink-soft);
 }
 
 .rf-current {

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>广场 / 请求 图标候选</title>
+    <style>
+      :root {
+        --ink: #2b1b08;
+        --ink-soft: #6b5844;
+        --paper: #fffaf1;
+        --paper-raised: #fff4e2;
+        --line: #e6d9c2;
+        --coral: #ff8a00;
+        --coral-soft: #ffe2b8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 36px 44px 48px;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        background-image: linear-gradient(to right, rgba(214, 190, 150, 0.18) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(214, 190, 150, 0.18) 1px, transparent 1px);
+        background-size: 25px 25px;
+      }
+      h1 { margin: 0 0 4px; font-size: 21px; letter-spacing: -0.01em; }
+      h2.sec { margin: 30px 0 12px; font-size: 15px; }
+      p.lede { margin: 0 0 6px; color: var(--ink-soft); font-size: 12.5px; }
+      .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+      .card {
+        display: grid;
+        gap: 10px;
+        padding: 16px;
+        border: 2px solid var(--ink);
+        border-radius: 14px;
+        background: var(--paper-raised);
+        box-shadow: 4px 4px 0 rgba(54, 54, 54, 0.13);
+      }
+      .card h3 { margin: 0; font-size: 14px; }
+      .tag { display: inline-block; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 3px; color: var(--ink-soft); font-size: 10.5px; }
+      .row { display: flex; align-items: center; gap: 12px; }
+      .dock { display: grid; justify-items: center; gap: 3px; padding: 7px 12px; border: 2px solid var(--ink); border-radius: 20px; background: var(--paper-raised); box-shadow: 3px 3px 0 rgba(54, 54, 54, 0.16); }
+      .dock .tile { display: grid; place-items: center; width: 32px; height: 32px; padding: 5px; border-radius: 10px; background: var(--ink); color: var(--paper); }
+      .dock .label { font-size: 9.5px; }
+      .big { width: 92px; height: 92px; padding: 12px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; }
+      svg { display: block; width: 100%; height: 100%; }
+      .note { margin: 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.55; }
+      .bar { display: flex; align-items: center; gap: 6px; padding: 7px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper-raised); font-size: 13px; }
+      .bar svg { width: 16px; height: 16px; }
+      .bar .item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; }
+      .bar .item.on { background: var(--ink); color: var(--paper); }
+    </style>
+  </head>
+  <body>
+    <h1>广场 / 请求 · 图标候选</h1>
+    <p class="lede">同一套参数（24×24、描边 1.8、圆角端点）。每张卡：Dock 实景（图标 24px） + 92px 放大。</p>
+
+    <h2 class="sec">广场（现在是一个“房子”，容易和“寝室”抢语义）</h2>
+    <div class="grid">
+      <section class="card">
+        <h3>P1 · 房子（现用）</h3>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 12 4l8 6v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg></span><span class="label">广场</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 12 4l8 6v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg></span>
+        </div>
+        <p class="note">最稳，但“房子”更像“寝室”，和第四个图标撞车。</p>
+      </section>
+
+      <section class="card">
+        <h3>P2 · 楼群</h3>
+        <span class="tag">广场 = 一片楼</span>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10.5h5.2V20" /><path d="M8.2 20V5.2h7.6V20" /><path d="M15.8 20v-6.6H21V20" /><path d="M2.4 20h19.2" /><path d="M10.6 8.4h.01M13.4 8.4h.01M10.6 11.6h.01M13.4 11.6h.01" /></svg></span><span class="label">广场</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10.5h5.2V20" /><path d="M8.2 20V5.2h7.6V20" /><path d="M15.8 20v-6.6H21V20" /><path d="M2.4 20h19.2" /><path d="M10.6 8.4h.01M13.4 8.4h.01M10.6 11.6h.01M13.4 11.6h.01" /></svg></span>
+        </div>
+        <p class="note">推荐：一眼“很多寝室/一片楼”，和「寝室」的单个上下铺区分开。</p>
+      </section>
+
+      <section class="card">
+        <h3>P3 · 瓦片网格</h3>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="3.6" width="7.2" height="7.2" rx="1.6" /><rect x="13.2" y="3.6" width="7.2" height="7.2" rx="1.6" /><rect x="3.6" y="13.2" width="7.2" height="7.2" rx="1.6" /><rect x="13.2" y="13.2" width="7.2" height="7.2" rx="1.6" /></svg></span><span class="label">广场</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="3.6" width="7.2" height="7.2" rx="1.6" /><rect x="13.2" y="3.6" width="7.2" height="7.2" rx="1.6" /><rect x="3.6" y="13.2" width="7.2" height="7.2" rx="1.6" /><rect x="13.2" y="13.2" width="7.2" height="7.2" rx="1.6" /></svg></span>
+        </div>
+        <p class="note">和广场里的“圆顶 / 砌体”瓦片直接对应；缺点是单看不知道是“广场”。</p>
+      </section>
+
+      <section class="card">
+        <h3>P4 · 门洞拱廊</h3>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 20V11a3 3 0 0 1 3-3h11.2a3 3 0 0 1 3 3v9" /><path d="M2.4 20h19.2" /><path d="M8.6 20v-6.4a3.4 3.4 0 0 1 6.8 0V20" /></svg></span><span class="label">广场</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 20V11a3 3 0 0 1 3-3h11.2a3 3 0 0 1 3 3v9" /><path d="M2.4 20h19.2" /><path d="M8.6 20v-6.4a3.4 3.4 0 0 1 6.8 0V20" /></svg></span>
+        </div>
+        <p class="note">“走进一片空间”的感觉最好，但辨识度略低。</p>
+      </section>
+    </div>
+
+    <h2 class="sec">请求（现在是“聊天气泡”，容易和“通知”混）</h2>
+    <div class="grid">
+      <section class="card">
+        <h3>R1 · 气泡（现用）</h3>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v9H9l-5 4z" /><path d="M8.5 10.5h7" /></svg></span><span class="label">请求</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v9H9l-5 4z" /><path d="M8.5 10.5h7" /></svg></span>
+        </div>
+        <p class="note">是“消息”不是“请求”，和铃铛通知重复。</p>
+      </section>
+
+      <section class="card">
+        <h3>R2 · 信封</h3>
+        <span class="tag">推荐</span>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="2.2" /><path d="M3.8 7.4 12 13.2l8.2-5.8" /></svg></span><span class="label">请求</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="2.2" /><path d="M3.8 7.4 12 13.2l8.2-5.8" /></svg></span>
+        </div>
+        <p class="note">推荐：「邀请/请求」最常见的隐喻，和气泡、铃铛都不冲突。</p>
+      </section>
+
+      <section class="card">
+        <h3>R3 · 两人 + 箭头</h3>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.2" cy="8.6" r="3.1" /><path d="M2.8 19c.6-3 2.9-4.7 5.4-4.7 1.4 0 2.6.5 3.5 1.4" /><path d="M14.6 13.2h6.6" /><path d="M18.4 10.2 21.4 13.2l-3 3" /></svg></span><span class="label">请求</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.2" cy="8.6" r="3.1" /><path d="M2.8 19c.6-3 2.9-4.7 5.4-4.7 1.4 0 2.6.5 3.5 1.4" /><path d="M14.6 13.2h6.6" /><path d="M18.4 10.2 21.4 13.2l-3 3" /></svg></span>
+        </div>
+        <p class="note">“发出邀请”的动作最明确；但小尺寸下人会变糊，且和「匹配」的人形图标像。</p>
+      </section>
+
+      <section class="card">
+        <h3>R4 · 卡片 + 勾</h3>
+        <div class="row">
+          <div class="dock"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2.2" /><path d="M3.4 9h17.2" /><path d="M7.4 13.4l2.2 2.2 4-4.4" /></svg></span><span class="label">请求</span></div>
+          <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1b08" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2.2" /><path d="M3.4 9h17.2" /><path d="M7.4 13.4l2.2 2.2 4-4.4" /></svg></span>
+        </div>
+        <p class="note">偏“待办/已处理”，用在请求上语义稍微偏。</p>
+      </section>
+    </div>
+
+    <h2 class="sec">组合预览（我的建议：P2 楼群 + R2 信封 + 上下铺寝室）</h2>
+    <div class="row" style="margin-top: 10px">
+      <span class="bar">
+        <span class="item on">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 12 4l8 6v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>
+          广场
+        </span>
+        <span class="item">匹配</span>
+        <span class="item">请求</span>
+        <span class="item">寝室</span>
+      </span>
+      <span class="bar">
+        <span class="item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10.5h5.2V20" /><path d="M8.2 20V5.2h7.6V20" /><path d="M15.8 20v-6.6H21V20" /><path d="M2.4 20h19.2" /></svg>
+          广场
+        </span>
+        <span class="item">匹配</span>
+        <span class="item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="2.2" /><path d="M3.8 7.4 12 13.2l8.2-5.8" /></svg>
+          请求
+        </span>
+        <span class="item">寝室</span>
+      </span>
+    </div>
+  </body>
+</html>

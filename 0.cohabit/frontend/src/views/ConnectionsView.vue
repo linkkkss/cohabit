@@ -15,11 +15,10 @@ import {
 import NoticeBar from '@/components/common/NoticeBar.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 import ConfirmDialog from '@/components/rooms/ConfirmDialog.vue'
-import ConnectionCard from '@/components/connections/ConnectionCard.vue'
+import RequestFolder from '@/components/connections/RequestFolder.vue'
 import ConnectionDetailPanel from '@/components/connections/ConnectionDetailPanel.vue'
-import { connectionCounterpart, connectionPath } from '@/components/connections/connectionFormat'
+import { connectionPath } from '@/components/connections/connectionFormat'
 import { roomDetailPath } from '@/components/rooms/roomFormat'
-import SecurityActions from '@/components/security/SecurityActions.vue'
 import { useAuthStore } from '@/stores/auth'
 
 /**
@@ -331,18 +330,6 @@ function onVisibilityChange(): void {
   syncPolling()
 }
 
-/** 列表里的安全入口：拉黑会由后端关闭进行中的请求，所以重新拉取列表。 */
-function onReported(): void {
-  notice.value = '举报已提交，管理员会核实。对方不会收到你举报的通知。'
-}
-
-async function onBlocked(_uid: string): Promise<void> {
-  actionError.value = ''
-  // load(true) 会清空提示，所以先重新拉取列表，再显示拉黑结果。
-  await load(true)
-  notice.value = '已拉黑。双方进行中的请求已关闭，对方不能再邀请你。'
-}
-
 watch(
   () => route.params.id,
   (value) => {
@@ -388,6 +375,19 @@ onBeforeUnmount(() => {
       </div>
       <RouterLink class="btn btn-small btn-ghost" to="/match">去匹配页看看</RouterLink>
     </header>
+
+    <section class="start-request" aria-label="发起组寝请求">
+      <RouterLink class="start-request__card" to="/match">
+        <span class="start-request__kicker">邀请同学</span>
+        <strong class="start-request__title">挑一个合适的人，邀请他组寝</strong>
+        <span class="fine">在匹配页看六维、红线与画像，再发邀请。</span>
+      </RouterLink>
+      <RouterLink class="start-request__card" to="/plaza">
+        <span class="start-request__kicker">申请加入</span>
+        <strong class="start-request__title">找一间有空位的寝室，申请住进去</strong>
+        <span class="fine">在广场点开寝室，直接申请加入，由房主处理。</span>
+      </RouterLink>
+    </section>
 
     <NoticeBar v-if="actionError" tone="error" title="这次操作没有完成">
       <p>{{ actionError }}</p>
@@ -487,28 +487,17 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else class="connection-list">
-      <div v-for="connection in items" :key="connection.id" class="connection-item">
-        <ConnectionCard
-          :connection="connection"
-          :busy="busyId === connection.id"
-          :accept-disabled-reason="acceptDisabledReason"
-          @accept="accept(connection)"
-          @decline="openDialog(connection, 'decline')"
-          @confirm="router.push(connectionPath(connection.id))"
-          @cancel="openDialog(connection, 'cancel')"
-          @pre-approve="openDialog(connection, 'pre-approve')"
-        />
-        <div class="connection-security">
-          <SecurityActions
-            target-type="CONNECTION"
-            :target-id="connection.id"
-            :target-name="connectionCounterpart(connection)?.nickname ?? ''"
-            :block-uid="connectionCounterpart(connection)?.uid ?? ''"
-            @reported="onReported"
-            @blocked="onBlocked"
-          />
-        </div>
-      </div>
+      <RequestFolder
+        :connections="items"
+        :busy="Boolean(busyId)"
+        :accept-disabled-reason="acceptDisabledReason"
+        :direction="role === 'sent' ? 'sent' : 'received'"
+        @accept="accept"
+        @decline="(connection) => openDialog(connection, 'decline')"
+        @confirm="(connection) => router.push(connectionPath(connection.id))"
+        @cancel="(connection) => openDialog(connection, 'cancel')"
+        @pre-approve="(connection) => openDialog(connection, 'pre-approve')"
+      />
       <button
         v-if="hasMore"
         type="button"
@@ -539,6 +528,45 @@ onBeforeUnmount(() => {
   gap: 16px;
   padding-top: 36px;
   padding-bottom: 56px;
+}
+
+.start-request {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.start-request__card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: var(--bd);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.start-request__card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.start-request__kicker {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.start-request__title {
+  font-size: 15px;
 }
 
 .connections-head {
@@ -605,8 +633,10 @@ onBeforeUnmount(() => {
 }
 
 .connection-list {
+  /* 整页一只文件夹：单列居中，不再左对齐成一列 */
   display: grid;
-  gap: 12px;
+  justify-items: center;
+  gap: 14px;
 }
 
 .connection-item {
