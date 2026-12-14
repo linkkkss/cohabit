@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import LightTunnel from '@/components/fx/LightTunnel.vue'
 import ScrollExpand from '@/components/fx/ScrollExpand.vue'
 import { useAuthStore } from '@/stores/auth'
 
 /**
- * 进站开场：光隧道 + 中心 logo，向下滚动时隧道放大、logo 张开，
+ * 进站开场：奶油纸网格 + 暖橙光晕 + 同心圆环，中心 logo 向下滚动时张开，
  * 滚到底自动进入登录页（已登录直接回落点）。
- * 动画用 React Bits 的 LightTunnel / ScrollExpand 移植版，颜色按本站的墨+橙重新配。
+ * 背景用本站的包豪斯「奶油纸 + 墨线 + 爱马仕橙」配色；logo 放大动画沿用 ScrollExpand。
  */
 const router = useRouter()
 const auth = useAuthStore()
@@ -28,10 +27,7 @@ const winEndW = computed(() => (narrow.value ? 84 : 44))
 const winEndH = computed(() => (narrow.value ? 64 : 52))
 const winRadius = computed(() => (narrow.value ? 24 : 34))
 
-const tunnelSize = computed(() => 1 + progress.value * 2.4)
-const tunnelOpacity = computed(() => 1 - Math.max(0, (progress.value - 0.7) / 0.3) * 0.45)
-
-/** CTA 在 62% 之后淡入，落在隧道底部，不压 logo */
+/** CTA 在 62% 之后淡入，落在底部，不压 logo */
 const ctaOpacity = computed(() => {
   const t = Math.min(1, Math.max(0, (progress.value - 0.62) / 0.28))
   return t * t * (3 - 2 * t)
@@ -75,34 +71,40 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="intro" :class="{ 'is-leaving': leaving }">
-    <div class="intro__tunnel" :style="{ opacity: tunnelOpacity }">
-      <LightTunnel
-        :size="tunnelSize"
-        cable-color="#ffffff"
-        pulse-color="#ffffff"
-        tunnel-color="#000000"
-        :tunnel-opacity="0.32"
-        :cable-count="64"
-        :thickness="0.3"
-        :rim-width="0.22"
-        :pulse-density="0.6"
-        :pulse-length="0.34"
-        :speed="0.12"
-        :brightness="1.45"
-        :fade-near="0.34"
-        :fade-far="2.6"
-        :variation="3"
-        :grain="true"
-        :grain-intensity="0.03"
-      />
+  <div class="intro" :class="{ 'is-leaving': leaving }" :style="{ '--p': progress }">
+    <!-- 新背景：奶油纸网格 + 暖橙光晕 + 同心圆环（随滚动轻微放大/淡出） -->
+    <div class="intro__bg" aria-hidden="true">
+      <div class="intro__glow" />
+      <svg
+        class="intro__rings"
+        viewBox="0 0 1600 1600"
+        preserveAspectRatio="xMidYMid meet"
+        focusable="false"
+      >
+        <g class="intro__rings-static">
+          <circle cx="800" cy="800" r="250" />
+          <circle cx="800" cy="800" r="430" />
+          <circle cx="800" cy="800" r="520" class="intro__ring-dashed" />
+          <circle cx="800" cy="800" r="620" />
+          <circle cx="800" cy="800" r="800" />
+        </g>
+        <g class="intro__arcs">
+          <circle cx="800" cy="800" r="430" class="intro__arc intro__arc--coral" />
+          <circle cx="800" cy="800" r="620" class="intro__arc intro__arc--coral" transform="rotate(180 800 800)" />
+          <circle cx="800" cy="800" r="620" class="intro__arc intro__arc--ink" transform="rotate(96 800 800)" />
+        </g>
+        <g class="intro__dots">
+          <circle cx="234.3" cy="234.3" r="7" />
+          <circle cx="1365.7" cy="1365.7" r="7" />
+        </g>
+      </svg>
     </div>
 
     <ScrollExpand
       class="intro__expand"
       src="/brand/cohabit-mark.png"
       alt="Cohabit"
-      scroll-hint="向下滚动，穿过光隧道"
+      scroll-hint="向下滚动，先把话说在前面"
       :start-width="winStartW"
       :start-height="winStartH"
       :end-width="winEndW"
@@ -114,7 +116,7 @@ onBeforeUnmount(() => {
       :scroll-distance="0.62"
       :hold-distance="0.04"
       :smoothing="0.06"
-      :overlay-scrim="0.55"
+      :overlay-scrim="0"
       @progress="onProgress"
     />
 
@@ -150,19 +152,107 @@ onBeforeUnmount(() => {
   min-height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(120% 90% at 50% 0%, #141414 0%, #0a0a0a 46%, #000000 100%);
-  color: var(--paper-raised);
+    radial-gradient(120% 90% at 50% 0%, #fffdf8 0%, #fffaf1 46%, #f7e6cd 100%);
+  color: var(--ink);
   transition: opacity 260ms ease;
+}
+
+/* 包豪斯网格纸：56px 细线 + 280px 主格 */
+.intro::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(90deg, rgba(54, 54, 54, 0.055) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(54, 54, 54, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(54, 54, 54, 0.07) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(54, 54, 54, 0.07) 1px, transparent 1px);
+  background-size: 56px 56px, 56px 56px, 280px 280px, 280px 280px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 46%, #000 0%, rgba(0, 0, 0, 0.7) 60%, rgba(0, 0, 0, 0.35) 100%);
+  mask-image: radial-gradient(120% 90% at 50% 46%, #000 0%, rgba(0, 0, 0, 0.7) 60%, rgba(0, 0, 0, 0.35) 100%);
 }
 
 .intro.is-leaving {
   opacity: 0;
 }
 
-.intro__tunnel {
+.intro__bg {
   position: absolute;
   inset: 0;
-  transition: opacity 120ms linear;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.intro__glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 110vmax;
+  height: 110vmax;
+  transform: translate(-50%, -50%) scale(calc(0.85 + var(--p) * 0.55));
+  background: radial-gradient(
+    circle,
+    rgba(255, 138, 0, 0.26) 0%,
+    rgba(255, 138, 0, 0.12) 32%,
+    rgba(255, 138, 0, 0) 66%
+  );
+}
+
+.intro__rings {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 140vmax;
+  height: 140vmax;
+  transform: translate(-50%, -50%) scale(calc(0.9 + var(--p) * 0.45));
+  opacity: calc(1 - var(--p) * 0.3);
+}
+
+.intro__rings-static circle {
+  fill: none;
+  stroke: rgba(54, 54, 54, 0.1);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.intro__ring-dashed {
+  stroke: rgba(54, 54, 54, 0.18) !important;
+  stroke-dasharray: 4 14;
+}
+
+.intro__arcs {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: intro-spin 80s linear infinite;
+}
+
+.intro__arc {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.intro__arc--coral {
+  stroke: var(--coral);
+  stroke-dasharray: 180 2522;
+}
+
+.intro__arc--ink {
+  stroke: rgba(54, 54, 54, 0.4);
+  stroke-dasharray: 90 3805;
+}
+
+.intro__dots circle {
+  fill: var(--coral);
+}
+
+@keyframes intro-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .intro__expand {
@@ -188,7 +278,7 @@ onBeforeUnmount(() => {
   justify-items: center;
   width: min(560px, calc(100% - 32px));
   margin-left: calc(min(560px, 100% - 32px) / -2);
-  color: #fff8ec;
+  color: var(--ink);
   transition: opacity 120ms linear;
 }
 
@@ -199,7 +289,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  opacity: 0.8;
+  color: var(--coral-dark);
 }
 
 .intro__title {
@@ -210,7 +300,8 @@ onBeforeUnmount(() => {
   letter-spacing: -0.03em;
   line-height: 1.18;
   text-wrap: balance;
-  text-shadow: 0 8px 40px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  text-shadow: none;
 }
 
 .intro__lede {
@@ -219,7 +310,7 @@ onBeforeUnmount(() => {
   font-size: clamp(11.5px, 3.2vw, 14px);
   line-height: 1.6;
   white-space: nowrap;
-  opacity: 0.86;
+  color: var(--ink-soft);
 }
 
 .intro__bar {
@@ -234,42 +325,42 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   padding: 10px 22px calc(10px + env(safe-area-inset-bottom, 0px));
   font-size: 12px;
-  color: rgba(255, 246, 232, 0.7);
-  /* 光隧道有很亮的白线，底部压一层暗角保证字能看清 */
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+  color: var(--muted);
+  /* 底部压一层奶油纸渐变，保证字能看清 */
+  background: linear-gradient(to top, rgba(255, 250, 241, 0.96), rgba(255, 250, 241, 0));
 }
 
 .intro__skip {
   pointer-events: auto;
   padding: 6px 10px;
-  border: 1px solid rgba(255, 246, 232, 0.32);
+  border: 1.5px solid rgba(54, 54, 54, 0.4);
   border-radius: 4px;
-  background: transparent;
-  color: rgba(255, 246, 232, 0.78);
+  background: var(--paper-raised);
+  color: var(--ink);
   font-size: 12px;
   cursor: pointer;
 }
 
 .intro__skip:hover {
-  border-color: rgba(255, 246, 232, 0.6);
-  color: #fff8ec;
+  border-color: var(--ink);
+  background: var(--coral-soft);
 }
 
-/* Logo 只保留墨色图形：先 contain（方形不被裁），再反白成暖白，深色隧道里才看得见 */
+/* Logo 用原始墨色图形：奶油底上直接可见，加一点柔和落影 */
 .intro :deep(.scroll-expand__media) {
   object-fit: contain !important;
-  filter: brightness(0) invert(1) opacity(0.94);
+  filter: drop-shadow(0 18px 36px rgba(54, 54, 54, 0.18));
 }
 
-/* ScrollExpand 的提示字在深色底上用浅色 */
-.intro :deep(.scroll-expand__title) {
-  color: #fff8ec;
-  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.65);
-  font-family: var(--font-display);
-  letter-spacing: 0.02em;
-}
-
+/* ScrollExpand 的提示字在奶油底上用墨灰 */
 .intro :deep(.scroll-expand__hint) {
-  color: rgba(255, 246, 232, 0.62);
+  color: rgba(54, 54, 54, 0.55);
+}
+
+/* 装饰性圆环旋转尊重减弱动画设置 */
+@media (prefers-reduced-motion: reduce) {
+  .intro__arcs {
+    animation: none;
+  }
 }
 </style>

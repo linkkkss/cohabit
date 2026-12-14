@@ -9,8 +9,20 @@ import shotMatch from '@/assets/previews/match.webp'
 import shotGrid from '@/assets/previews/match-grid.webp'
 import shotProfile from '@/assets/previews/profile.webp'
 import shotRooms from '@/assets/previews/rooms.webp'
+import shotRoomPreview from '@/assets/previews/room-preview.webp'
 
-const previews = [
+interface PreviewItem {
+  label: string
+  title: string
+  body: string
+  to: string
+  cta: string
+  image: string
+  alt: string
+  wide?: boolean
+}
+
+const previews: PreviewItem[] = [
   {
     label: 'Match',
     title: '今天只推一个',
@@ -46,6 +58,16 @@ const previews = [
     cta: '进寝室',
     image: shotRooms,
     alt: '寝室管理页面截图',
+  },
+  {
+    label: 'Room · Preview',
+    title: '先在广场看一眼',
+    body: '点开广场里的任意一间寝室，就地翻面就能看到学院、专业、房主、成员与标签；满意就申请加入，或进详情慢慢看。',
+    to: '/plaza',
+    cta: '去广场',
+    image: shotRoomPreview,
+    alt: '寝室概况预览弹窗截图',
+    wide: true,
   },
 ]
 
@@ -171,11 +193,11 @@ const steps = [
           <h2>先看一眼，再决定要不要开始</h2>
         </div>
         <p class="fine" style="max-width: 280px">
-          真实页面截图：匹配、候选、画像、寝室。每个入口都可以先看，再决定。
+          真实页面截图：匹配、候选、画像、寝室与广场预览。每个入口都可以先看，再决定。
         </p>
       </div>
       <div class="preview-grid">
-        <article v-for="p in previews" :key="p.label" class="preview-card">
+        <article v-for="p in previews" :key="p.label" class="preview-card" :class="{ 'preview-card--wide': p.wide }">
           <div class="preview-frame">
             <div class="preview-bar">
               <i></i><i></i><i></i>
@@ -214,6 +236,7 @@ const steps = [
   gap: 22px;
   margin-top: 31px;
 }
+
 
 .preview-card {
   display: flex;
@@ -311,9 +334,58 @@ const steps = [
   border-color: var(--coral-dark);
 }
 
+/* 第 5 张：广场寝室概况预览，横跨两列，图在左、文案在右 */
+.preview-card--wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.preview-card--wide .preview-frame {
+  flex: 0 0 62%;
+  border-bottom: 0;
+  border-right: 2px solid var(--ink);
+}
+
+.preview-card--wide .preview-copy {
+  flex: 1;
+  justify-content: center;
+  padding: 24px 26px 26px;
+}
+
+.preview-card--wide .preview-copy h3 {
+  font-size: 22px;
+}
+
+.preview-card--wide .preview-copy p {
+  font-size: 14.5px;
+}
+
 @media (max-width: 760px) {
   .preview-grid {
     grid-template-columns: 1fr;
+  }
+
+  .preview-card--wide {
+    flex-direction: column;
+  }
+
+  .preview-card--wide .preview-frame {
+    flex: none;
+    border-right: 0;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .preview-card--wide .preview-copy {
+    padding: 16px 18px 18px;
+  }
+
+  .preview-card--wide .preview-copy h3 {
+    font-size: 17px;
+  }
+
+  .preview-card--wide .preview-copy p {
+    font-size: 13.5px;
   }
 }
 
