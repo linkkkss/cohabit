@@ -12,3 +12,7 @@ dist/
 .env
 .walkthrough/
 node_modules.orig/
+
+# 本地截图/临时产物
+_home_tmp/
+_midterm_tmp/

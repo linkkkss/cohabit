@@ -270,7 +270,7 @@ onBeforeUnmount(() => {
       <div class="container footer-inner">
         <div class="footer-brand">
           <span class="footer-name">Cohabit · 寝投意合</span>
-          <p class="footer-note">仅限同学院、同性别；联系方式在双方同意后可见。</p>
+          <p class="footer-note">仅限同学院；联系方式在双方同意后可见。</p>
         </div>
         <nav class="footer-nav" aria-label="站内信息">
           <RouterLink to="/rules">规则说明</RouterLink>
