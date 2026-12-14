@@ -5,6 +5,49 @@ import Magnet from '@/components/fx/Magnet.vue'
 import ScrollFloat from '@/components/fx/ScrollFloat.vue'
 import ShinyText from '@/components/fx/ShinyText.vue'
 import SpecularButton from '@/components/fx/SpecularButton.vue'
+import shotMatch from '@/assets/previews/match.webp'
+import shotGrid from '@/assets/previews/match-grid.webp'
+import shotProfile from '@/assets/previews/profile.webp'
+import shotRooms from '@/assets/previews/rooms.webp'
+
+const previews = [
+  {
+    label: 'Match',
+    title: '今天只推一个',
+    body: '按六维契合度排序，红线冲突单独标出；每周一、四更新一次，不按活跃度刷人。',
+    to: '/match',
+    cta: '去匹配',
+    image: shotMatch,
+    alt: '今日匹配页面截图',
+  },
+  {
+    label: 'Match · Grid',
+    title: '红线先标出来',
+    body: '没有冲突的按契合度排；踩到红线的候选单独列出、分数封顶 59，先讲清楚再邀请。',
+    to: '/match',
+    cta: '看候选',
+    image: shotGrid,
+    alt: '匹配候选列表截图',
+  },
+  {
+    label: 'Profile',
+    title: '画像不是简历',
+    body: '完成度、六维、公开内容与红线分开管理；只有你愿意公开的那一页会出现在别人面前。',
+    to: '/profile',
+    cta: '看画像',
+    image: shotProfile,
+    alt: '我的画像页面截图',
+  },
+  {
+    label: 'Room',
+    title: '寝室一目了然',
+    body: '成员、容量、转让与房主动作都在同一页；满员、锁定、解散后的可用动作会跟着变。',
+    to: '/rooms',
+    cta: '进寝室',
+    image: shotRooms,
+    alt: '寝室管理页面截图',
+  },
+]
 
 const steps = [
   {
@@ -121,6 +164,34 @@ const steps = [
       </div>
     </section>
 
+    <section class="section container preview-section">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Preview</p>
+          <h2>先看一眼，再决定要不要开始</h2>
+        </div>
+        <p class="fine" style="max-width: 280px">
+          真实页面截图：匹配、候选、画像、寝室。每个入口都可以先看，再决定。
+        </p>
+      </div>
+      <div class="preview-grid">
+        <article v-for="p in previews" :key="p.label" class="preview-card">
+          <div class="preview-frame">
+            <div class="preview-bar">
+              <i></i><i></i><i></i>
+              <em>{{ p.label }}</em>
+            </div>
+            <img :src="p.image" :alt="p.alt" width="1200" height="700" loading="lazy" />
+          </div>
+          <div class="preview-copy">
+            <h3>{{ p.title }}</h3>
+            <p>{{ p.body }}</p>
+            <RouterLink class="preview-link" :to="p.to">{{ p.cta }} →</RouterLink>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="section-tight container">
       <blockquote class="quote">
         <ShinyText
@@ -135,3 +206,121 @@ const steps = [
     </section>
   </div>
 </template>
+
+<style scoped>
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 31px;
+}
+
+.preview-card {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ink);
+  background: var(--paper-raised);
+  box-shadow: 6px 6px 0 rgba(54, 54, 54, 0.16);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.preview-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 rgba(54, 54, 54, 0.2);
+}
+
+.preview-frame {
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+
+.preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.preview-bar i {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+}
+
+.preview-bar i:nth-child(1) {
+  background: var(--coral);
+}
+
+.preview-bar i:nth-child(3) {
+  background: var(--amber);
+}
+
+.preview-bar em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.preview-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.preview-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px 18px;
+}
+
+.preview-copy h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.preview-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.preview-link {
+  width: fit-content;
+  margin-top: auto;
+  padding-top: 10px;
+  border-bottom: 1px solid transparent;
+  color: var(--coral-dark);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.preview-link:hover {
+  border-color: var(--coral-dark);
+}
+
+@media (max-width: 760px) {
+  .preview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .preview-copy h3 {
+    font-size: 17px;
+  }
+}
+</style>
+
