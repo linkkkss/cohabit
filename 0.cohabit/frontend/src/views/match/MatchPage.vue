@@ -6,7 +6,6 @@ import { fetchProfile } from '@/api/profiles'
 import { fetchMatches, type MatchScore } from '@/api/matching'
 import CatalogCombobox from '@/components/catalog/CatalogCombobox.vue'
 import ProfileCarousel from '@/components/match/ProfileCarousel.vue'
-import Masonry, { type MasonryItem } from '@/components/fx/Masonry.vue'
 import CandidateTile from '@/components/match/CandidateTile.vue'
 import MatchDetailDialog from '@/views/match/MatchDetailDialog.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
@@ -160,20 +159,6 @@ function openDetail(match: MatchScore): void {
   dialogOpen.value = true
 }
 
-/** 砌体布局：候选人多时一屏看全，卡片高度按是否带标签/红线粗算 */
-type CandidateTileItem = MasonryItem & { data: MatchScore }
-
-const narrow = ref(false)
-const narrowQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 700px)') : undefined
-function syncNarrow(): void {
-  narrow.value = narrowQuery?.matches ?? false
-}
-onMounted(() => {
-  syncNarrow()
-  narrowQuery?.addEventListener?.('change', syncNarrow)
-})
-onBeforeUnmount(() => narrowQuery?.removeEventListener?.('change', syncNarrow))
-
 /** 只看无红线冲突（有冲突的分数被规则封顶，混排会把列表压成 59 分一坨） */
 const cleanOnly = ref(false)
 
@@ -184,23 +169,6 @@ function hasConflict(match: MatchScore): boolean {
 /** 无冲突的候选；有冲突的分到另一组单独展示并说明封顶规则 */
 const cleanMatches = computed(() => matches.value.filter((m) => !hasConflict(m)))
 const conflictedMatches = computed(() => matches.value.filter(hasConflict))
-
-function toTiles(list: MatchScore[]): CandidateTileItem[] {
-  return list.map((match) => {
-    // 卡片高度按实测内容估：无标签约 138，有标签再加一行
-    const tagRows = match.target.tags.length ? 1 : 0
-    const base = 138 + tagRows * 16
-    return {
-      id: match.target.uid,
-      // 窄屏两列：列宽更小，用更高的比例保证卡片仍有 ~215px 高
-      aspect: narrow.value ? base / 150 : base / 196,
-      data: match,
-    }
-  })
-}
-
-const cleanTiles = computed<CandidateTileItem[]>(() => toTiles(cleanMatches.value))
-const conflictedTiles = computed<CandidateTileItem[]>(() => toTiles(conflictedMatches.value))
 
 /** 触底自动加载下一页（替代「加载更多」按钮，减少一次点击） */
 const sentinel = ref<HTMLElement | null>(null)
@@ -397,50 +365,50 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
       <ProfileCarousel :items="matches" :shared-tags="myTags" @open="openDetail" />
     </div>
 
-    <section v-if="status === 'ready' && cleanTiles.length" class="match-grid">
+    <section v-if="status === 'ready' && cleanMatches.length" class="match-grid">
       <header class="match-grid__head">
         <div>
           <p class="eyebrow">{{ cleanOnly ? '只看无冲突' : '优先看看' }}</p>
           <h2>
-            {{ cleanOnly ? '没有红线冲突的候选人' : `先看这 ${cleanTiles.length} 位没有红线冲突的人` }}
+            {{ cleanOnly ? '没有红线冲突的候选人' : `先看这 ${cleanMatches.length} 位没有红线冲突的人` }}
           </h2>
         </div>
         <p class="fine">点开任意一块看六维、红线与邀请入口。</p>
       </header>
-      <Masonry
-        :items="cleanTiles"
-        :column-width="narrow ? 150 : 196"
-        :gap="16"
-        hover-effect="lift"
-        @item-click="({ item }) => openDetail((item as CandidateTileItem).data)"
-      >
-        <template #item="{ item }">
-          <CandidateTile :candidate="(item as CandidateTileItem).data" :shared-tags="myTags" />
-        </template>
-      </Masonry>
+      <div class="tile-grid">
+        <button
+          v-for="match in cleanMatches"
+          :key="match.target.uid"
+          type="button"
+          class="tile-btn"
+          @click="openDetail(match)"
+        >
+          <CandidateTile :candidate="match" :shared-tags="myTags" />
+        </button>
+      </div>
     </section>
 
-    <section v-if="status === 'ready' && conflictedTiles.length" class="match-grid match-grid--risk">
+    <section v-if="status === 'ready' && conflictedMatches.length" class="match-grid match-grid--risk">
       <header class="match-grid__head">
         <div>
           <p class="eyebrow">有红线冲突</p>
-          <h2>{{ conflictedTiles.length }} 位候选踩到了你的红线</h2>
+          <h2>{{ conflictedMatches.length }} 位候选踩到了你的红线</h2>
         </div>
         <p class="fine">
           按规则分数封顶到 59，仍可查看与邀请；确认前建议先看“为什么可能合拍”里的冲突项。
         </p>
       </header>
-      <Masonry
-        :items="conflictedTiles"
-        :column-width="narrow ? 150 : 196"
-        :gap="16"
-        hover-effect="lift"
-        @item-click="({ item }) => openDetail((item as CandidateTileItem).data)"
-      >
-        <template #item="{ item }">
-          <CandidateTile :candidate="(item as CandidateTileItem).data" :shared-tags="myTags" />
-        </template>
-      </Masonry>
+      <div class="tile-grid">
+        <button
+          v-for="match in conflictedMatches"
+          :key="match.target.uid"
+          type="button"
+          class="tile-btn"
+          @click="openDetail(match)"
+        >
+          <CandidateTile :candidate="match" :shared-tags="myTags" />
+        </button>
+      </div>
     </section>
 
     <div v-if="status === 'ready' && !incomplete && nextPage" ref="sentinel" class="match-more">
@@ -601,6 +569,39 @@ if (typeof initialMajor === 'string' && initialMajor.trim()) {
 
 .match-grid {
   margin-top: 44px;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 16px;
+}
+
+.tile-btn {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 
 .match-grid__head {

@@ -6,7 +6,6 @@ import NoticeBar from '@/components/common/NoticeBar.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 import { useRouter } from 'vue-router'
 import DomeGallery from '@/components/plaza/DomeGallery.vue'
-import Masonry, { type MasonryItem } from '@/components/fx/Masonry.vue'
 import RoomTile from '@/components/rooms/RoomTile.vue'
 import RoomDomePreview from '@/components/rooms/RoomDomePreview.vue'
 import ApplyRoomDialog from '@/components/connections/ApplyRoomDialog.vue'
@@ -73,24 +72,9 @@ function onApplied(): void {
 }
 const previewOrigin = ref<DOMRect | null>(null)
 
-/** 砌体数据：寝室卡片按标签行数估高 */
-type RoomTileItem = MasonryItem & { data: RoomSummary }
-
-const roomTiles = computed<RoomTileItem[]>(() =>
-  rooms.value.map((room) => {
-    const base = 140 + (room.tags.length ? 16 : 0)
-    return {
-      id: room.code,
-      aspect: narrow.value ? base / 150 : base / 196,
-      data: room,
-    }
-  }),
-)
-
-function onTileClick(payload: { item: MasonryItem; index: number; event: MouseEvent }): void {
-  const tile = payload.item as RoomTileItem
-  const host = (payload.event.currentTarget as HTMLElement | null)?.closest('.msn__item')
-  openPreview(tile.data, (host as HTMLElement | null) ?? undefined)
+function onTileClick(room: RoomSummary, event: MouseEvent): void {
+  const host = event.currentTarget as HTMLElement | null
+  openPreview(room, host ?? undefined)
 }
 
 function openPreview(room: RoomSummary, el?: HTMLElement): void {
@@ -297,17 +281,17 @@ onBeforeUnmount(() => {
             <span class="eyebrow">全部寝室</span>
             <p class="fine">同样这些寝室，换个平铺的看：一屏能扫更多间。</p>
           </header>
-          <Masonry
-            :items="roomTiles"
-            :column-width="narrow ? 150 : 196"
-            :gap="narrow ? 10 : 14"
-            hover-effect="lift"
-            @item-click="onTileClick"
-          >
-            <template #item="{ item }">
-              <RoomTile :room="(item as RoomTileItem).data" />
-            </template>
-          </Masonry>
+          <div class="room-grid">
+            <button
+              v-for="room in rooms"
+              :key="room.code"
+              type="button"
+              class="room-tile-btn"
+              @click="onTileClick(room, $event)"
+            >
+              <RoomTile :room="room" />
+            </button>
+          </div>
         </section>
       </div>
 
@@ -514,6 +498,39 @@ onBeforeUnmount(() => {
 
 .plaza-list__head .fine {
   margin: 0;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 14px;
+}
+
+.room-tile-btn {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.room-tile-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .room-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
 }
 
 .plaza-dome-wrap {

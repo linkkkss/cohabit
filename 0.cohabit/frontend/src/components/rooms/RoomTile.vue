@@ -87,14 +87,12 @@ const ownerName = computed(() => props.room.owner?.nickname ?? '房主待定')
 }
 
 .room-tile__meta {
-  display: block;
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
   color: var(--muted);
   font-size: 10.5px;
   line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

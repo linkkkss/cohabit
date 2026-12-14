@@ -100,11 +100,14 @@ const hasRedLine = computed(() => (props.candidate.risks ?? []).length > 0)
 }
 
 .cand-tile__meta {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
   font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  word-break: break-word;
 }
 
 .cand-tile__score {
