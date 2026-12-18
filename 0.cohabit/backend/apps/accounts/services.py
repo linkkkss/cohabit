@@ -7,7 +7,6 @@ import logging
 import secrets
 from typing import Any
 
-from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
@@ -34,17 +33,21 @@ def _code_seen_key(email: str) -> str:
 
 
 def _issue_code(email: str) -> str:
-    code = conf.DEV_VERIFICATION_CODE if settings.DEBUG else f"{secrets.randbelow(10**6):06d}"
+    code = (
+        conf.DEV_VERIFICATION_CODE
+        if conf.fixed_verification_code_enabled()
+        else f"{secrets.randbelow(10**6):06d}"
+    )
     cache.set(_code_key(email), code, timeout=conf.VERIFICATION_CODE_TTL)
     cache.set(_code_seen_key(email), True, timeout=conf.VERIFICATION_CODE_SEEN_TTL)
     return code
 
 
 def send_verification_code(email: str) -> str | None:
-    """发送验证码；DEBUG 下直接返回固定码（docs/04 §2.1 的 dev_code）。"""
+    """发送验证码；DEBUG 或公开演示模式直接返回固定码（docs/04 §2.1 的 dev_code）。"""
     throttling.enforce_send_code(email)
     code = _issue_code(email)
-    if settings.DEBUG:
+    if conf.fixed_verification_code_enabled():
         return code
     try:
         send_mail(
@@ -60,8 +63,8 @@ def send_verification_code(email: str) -> str | None:
 
 def _verify_code(email: str, code: str) -> None:
     stored = cache.get(_code_key(email))
-    # 开发期固定验证码始终可用（开发手册 Q10）。
-    if settings.DEBUG and code == conf.DEV_VERIFICATION_CODE:
+    # 开发期/公开演示模式的固定验证码始终可用（开发手册 Q10）。
+    if conf.fixed_verification_code_enabled() and code == conf.DEV_VERIFICATION_CODE:
         cache.delete(_code_key(email))
         return
     if stored is None:

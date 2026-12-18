@@ -279,6 +279,31 @@ def test_production_mode_hides_dev_code(settings, client):
     assert cookie_of(accepted)["secure"] is True
 
 
+def test_public_demo_register_uses_fixed_code_without_debug(settings, monkeypatch, client):
+    settings.DEBUG = False
+    settings.PUBLIC_DEMO_REGISTER = True
+    monkeypatch.delenv("PUBLIC_DEMO_REGISTER", raising=False)
+
+    sent = client.post("/api/auth/send-code", {"email": "demo@example.com"}, format="json")
+    assert sent.status_code == 200
+    assert sent.json()["dev_code"] == conf.DEV_VERIFICATION_CODE
+
+    accepted = register(client, email="demo@example.com")
+    assert accepted.status_code == 201
+    assert cookie_of(accepted)["secure"] is True
+
+
+def test_demo_origin_allows_same_platform_host_only():
+    meta = {
+        "HTTP_ORIGIN": "https://app-abc.poteto.best",
+        "HTTP_X_FORWARDED_HOST": "app-abc.poteto.best",
+    }
+    assert conf.request_origin_allowed(meta)
+    assert not conf.request_origin_allowed(
+        {**meta, "HTTP_ORIGIN": "https://evil.example"}
+    )
+
+
 def test_me_requires_authentication(client):
     response = client.get("/api/me")
 

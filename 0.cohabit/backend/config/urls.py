@@ -1,8 +1,10 @@
 """Root URL configuration."""
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
+
+from apps.core.frontend import frontend_view
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -24,5 +26,10 @@ urlpatterns = [
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[AllowAny]),
         name="swagger-ui",
+    ),
+    re_path(
+        r"^(?!api(?:/|$)|admin(?:/|$)|static(?:/|$)|media(?:/|$))(?P<path>.*)$",
+        frontend_view,
+        name="frontend",
     ),
 ]

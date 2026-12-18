@@ -1,0 +1,26 @@
+# Keep the deployment image small and free of local state/secrets.
+.git
+.venv
+backend/.venv
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/**/__pycache__
+backend/**/*.pyc
+backend/.pytest_cache
+backend/.ruff_cache
+backend/staticfiles
+backend/media
+backend/frontend_dist
+frontend/node_modules
+frontend/dist
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+.walkthrough
+.run
+.pgdata
+.pgpw
+*.log
+backend/tmp*
+backend/pytest-of-*

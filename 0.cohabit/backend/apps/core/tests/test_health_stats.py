@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from django.core.cache import cache
 from django.db.utils import OperationalError
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -203,5 +204,21 @@ def test_admin_stats_counts_only_real_users_in_users_block():
     assert payload["users"]["total"] == 3
     assert payload["bots"]["total"] == 2760
     assert payload["users"]["total"] + payload["bots"]["total"] == User.objects.count()
+
+
+@override_settings(ALLOWED_HOSTS=["cohabit.poteto.best"], DEBUG=False)
+def test_health_accepts_platform_internal_host_only_on_health_route():
+    client = APIClient()
+    response = client.get("/api/health", HTTP_HOST="10.0.0.7:8000")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+@override_settings(ALLOWED_HOSTS=["cohabit.poteto.best"], DEBUG=False)
+def test_non_health_route_still_rejects_platform_internal_host():
+    client = APIClient()
+    client.raise_request_exception = False
+    response = client.get("/api/unknown", HTTP_HOST="10.0.0.7:8000")
+    assert response.status_code == 400
 
 

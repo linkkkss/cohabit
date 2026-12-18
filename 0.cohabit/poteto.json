@@ -1,0 +1,9 @@
+{
+  "runtime": "dockerfile",
+  "dockerfile": "Dockerfile",
+  "region": "ovh",
+  "port": 8000,
+  "health_check": "/api/health",
+  "database_id": "5b78931e420a3a5547a81e88",
+  "migration_command": "python manage.py migrate --noinput && python manage.py load_initial_data"
+}

@@ -37,6 +37,19 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in _TRUTHY
 
 
+def demo_register_enabled() -> bool:
+    """Public demo registration (fixed code, no SMTP); independent of DEBUG."""
+    return _env_flag(
+        "PUBLIC_DEMO_REGISTER",
+        bool(getattr(settings, "PUBLIC_DEMO_REGISTER", False)),
+    )
+
+
+def fixed_verification_code_enabled() -> bool:
+    """DEBUG and public-demo modes both use the fixed code."""
+    return bool(getattr(settings, "DEBUG", False)) or demo_register_enabled()
+
+
 def invite_required() -> bool:
     """注册是否必须邀请码（docs/03 §1.3.4：开发默认关闭）。"""
     return _env_flag("INVITE_REQUIRED", bool(getattr(settings, "INVITE_REQUIRED", False)))
@@ -78,4 +91,12 @@ def request_origin_allowed(meta: dict[str, str]) -> bool:
     origin = meta.get("HTTP_ORIGIN") or _referer_origin(meta.get("HTTP_REFERER"))
     if not origin:
         return True
-    return origin.rstrip("/") in allowed_origins()
+    normalized = origin.rstrip("/")
+    if normalized in allowed_origins():
+        return True
+    # Same-origin production/preview host (behind the platform proxy) is always allowed.
+    host = meta.get("HTTP_X_FORWARDED_HOST") or meta.get("HTTP_HOST") or meta.get("SERVER_NAME")
+    parsed = urlsplit(normalized)
+    if host and parsed.netloc and parsed.netloc.lower() == str(host).split(",")[0].strip().lower():
+        return True
+    return False

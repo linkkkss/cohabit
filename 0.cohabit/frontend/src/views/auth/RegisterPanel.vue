@@ -211,14 +211,14 @@ async function sendCode(): Promise<void> {
   devCodeHint.value = ''
   const email = form.email.trim()
   if (!isEmailLike(email)) {
-    fieldErrors.value = { ...fieldErrors.value, email: '请输入校园邮箱，例如 name@stu.edu.cn。' }
+    fieldErrors.value = { ...fieldErrors.value, email: '请输入有效邮箱，例如 name@example.com。' }
     return
   }
   sending.value = true
   try {
     const devCode = await auth.sendCode(email)
     if (devCode) {
-      devCodeHint.value = `开发环境验证码：${devCode}（不会自动填入）`
+      devCodeHint.value = `演示模式验证码：${devCode}（不会自动填入）`
     } else {
       codeNotice.value = '验证码已发送，请查收邮箱，10 分钟内有效。'
     }
@@ -241,7 +241,7 @@ async function submit(): Promise<void> {
   const errors: Record<string, string> = {}
 
   if (!isEmailLike(email)) {
-    errors.email = '请输入校园邮箱，例如 name@stu.edu.cn。'
+    errors.email = '请输入有效邮箱，例如 name@example.com。'
   }
   if (!/^\d{6}$/.test(form.code.trim())) {
     errors.code = '请输入 6 位数字验证码。'

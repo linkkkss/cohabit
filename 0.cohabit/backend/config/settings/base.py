@@ -63,6 +63,8 @@ SECRET_KEY = os.getenv(
     "dev-only-insecure-key-change-before-deploying-cohabit",
 )
 DEBUG = env_bool("DEBUG", False)
+# Public demo registration: fixed verification code (no SMTP). Keep DEBUG separate.
+PUBLIC_DEMO_REGISTER = env_bool("PUBLIC_DEMO_REGISTER", False)
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "127.0.0.1,localhost")
 
 INSTALLED_APPS = [
@@ -95,6 +97,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.HealthHostMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -144,10 +147,12 @@ TIME_ZONE = os.getenv("TIME_ZONE", "Asia/Shanghai")
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Built Vite assets (copied to backend/frontend_dist in the production image).
+FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR", str(BASE_DIR / "frontend_dist")))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
